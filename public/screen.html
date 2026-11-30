@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>成绩大屏 · 魔方比赛成绩系统</title>
+<style>
+  :root {
+    --bg: #070b16; --bg2: #0e1530; --card: rgba(255,255,255,.045); --line: rgba(255,255,255,.09);
+    --text: #eef2ff; --muted: #8b95b3; --pri: #4f8cff; --pri2: #8b5cf6;
+    --gold: #fbbf24; --silver: #cbd5e1; --bronze: #fb923c; --red: #f87171; --green: #34d399; --orange: #fb923c; --yellow: #fde047; --blue: #60a5fa;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: clamp(13px, 1.02vw, 22px); height: 100%; }
+  body { margin: 0; height: 100vh; max-height: 100vh; background: radial-gradient(1200px 700px at 20% -10%, #1a2560 0%, transparent 60%), radial-gradient(900px 600px at 100% 110%, #3b1d6e 0%, transparent 55%), var(--bg);
+    color: var(--text); font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden; }
+  button { font-family: inherit; cursor: pointer; }
+  .num { font-variant-numeric: tabular-nums; }
+  .hide { display: none !important; }
+
+  /* ---------- 顶栏 ---------- */
+  header { display: flex; align-items: center; gap: 1.2rem; padding: .8rem 1.6rem; border-bottom: 1px solid var(--line); background: rgba(7,11,22,.7); backdrop-filter: blur(8px); }
+  .logo { display: flex; align-items: center; gap: .7rem; flex: none; }
+  .logo svg { width: 2.4rem; height: 2.4rem; }
+  .logo-name { font-weight: 900; font-size: 1.15rem; line-height: 1.2; max-width: 20rem; }
+  .logo-sub { font-size: .7rem; color: var(--muted); letter-spacing: .15em; }
+  .evtabs { display: flex; gap: .5rem; flex: 1 1 auto; min-width: 0; flex-wrap: wrap; align-content: center; row-gap: .4rem; }
+  .evt { flex: none; border: 1.5px solid var(--line); background: transparent; color: var(--muted); border-radius: .7rem; padding: .55rem 1rem; font-size: 1rem; font-weight: 800; transition: .15s; text-align: left; }
+  .evt small { display: block; font-size: .7rem; font-weight: 600; opacity: .75; }
+  .evt.active { background: linear-gradient(135deg, var(--pri), var(--pri2)); border-color: transparent; color: #fff; box-shadow: 0 6px 24px rgba(79,140,255,.35); }
+  .evt.done { border-color: rgba(52,211,153,.5); }
+  .hstat { display: flex; align-items: center; gap: 1.1rem; flex: none; }
+  .pill { background: var(--card); border: 1px solid var(--line); border-radius: .6rem; padding: .4rem .9rem; font-size: .95rem; font-weight: 700; white-space: nowrap; }
+  .pill b { color: var(--yellow); }
+  .live { display: inline-flex; align-items: center; gap: .5rem; color: var(--green); font-weight: 800; font-size: .95rem; }
+  .live i { width: .65rem; height: .65rem; border-radius: 50%; background: var(--green); animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(52,211,153,.6);} 70% { box-shadow: 0 0 0 .6rem rgba(52,211,153,0);} }
+  .clock { font-size: 1.1rem; font-weight: 800; color: var(--muted); }
+  .ctl { display: flex; gap: .4rem; }
+  .ctl button { border: 1.5px solid var(--line); background: var(--card); color: var(--text); border-radius: .6rem; padding: .45rem .9rem; font-size: .9rem; font-weight: 800; }
+  .ctl button.on { background: var(--pri); border-color: var(--pri); }
+
+  /* ---------- 主体 ---------- */
+  main { flex: 1; display: flex; flex-direction: column; gap: 1rem; padding: 1rem 1.6rem; min-height: 0; }
+  .title-row { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; flex: none; }
+  .title-row h1 { margin: 0; font-size: 2.2rem; font-weight: 900; letter-spacing: .02em; }
+  .title-row .round { font-size: 1.4rem; font-weight: 800; color: var(--yellow); padding: .1rem .8rem; border: 1.5px solid rgba(253,224,71,.4); border-radius: .6rem; }
+  .title-row .fmt { font-size: 1rem; color: var(--muted); font-weight: 600; }
+  .round-chip { border: 1.5px solid rgba(253,224,71,.4); color: var(--yellow); background: transparent; border-radius: .6rem; padding: .15rem .9rem; font-size: 1.3rem; font-weight: 800; font-family: inherit; }
+  button.round-chip { cursor: pointer; opacity: .55; }
+  button.round-chip:hover { opacity: .85; }
+  .round-chip.on { background: rgba(253,224,71,.15); opacity: 1; }
+  .title-row .progress { margin-left: auto; display: flex; align-items: center; gap: .7rem; font-size: 1rem; color: var(--muted); }
+  .pbar { width: 16rem; height: .55rem; background: rgba(255,255,255,.08); border-radius: 99px; overflow: hidden; }
+  .pbar > div { height: 100%; background: linear-gradient(90deg, var(--pri), var(--pri2)); border-radius: 99px; transition: width .5s; }
+
+  /* 领奖台 */
+  .podium { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; align-items: end; flex: none; }
+  @media (max-height: 640px) { .podium { display: none; } .title-row h1 { font-size: 1.6rem; } }
+  .pod { position: relative; border-radius: 1.2rem; padding: 1rem 1.4rem 1.1rem; border: 1px solid var(--line); background: var(--card); overflow: hidden; min-height: 8.5rem; }
+  .pod.first { min-height: 10.5rem; background: linear-gradient(160deg, rgba(251,191,36,.22), rgba(251,191,36,.04) 60%); border-color: rgba(251,191,36,.5); }
+  .pod.second { background: linear-gradient(160deg, rgba(203,213,225,.16), rgba(203,213,225,.03) 60%); border-color: rgba(203,213,225,.4); }
+  .pod.third { background: linear-gradient(160deg, rgba(251,146,60,.18), rgba(251,146,60,.03) 60%); border-color: rgba(251,146,60,.45); }
+  .pod-rank { position: absolute; right: 1rem; top: .6rem; font-size: 4.5rem; font-weight: 900; line-height: 1; opacity: .16; }
+  .pod.first .pod-rank { color: var(--gold); opacity: .3; }
+  .pod-medal { display: inline-flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem; border-radius: 50%; font-weight: 900; font-size: 1.2rem; margin-bottom: .6rem; background: var(--gold); color: #1a1300; }
+  .pod.second .pod-medal { background: var(--silver); color: #0f172a; }
+  .pod.third .pod-medal { background: var(--bronze); color: #1a0a00; }
+  .pod-name { font-size: 1.7rem; font-weight: 900; line-height: 1.15; word-break: break-all; }
+  .pod.first .pod-name { font-size: 2.1rem; }
+  .pod-avg { font-size: 2.8rem; font-weight: 900; line-height: 1.05; margin-top: .2rem; color: #fff; }
+  .pod.first .pod-avg { font-size: 3.6rem; color: var(--gold); }
+  .pod-sub { font-size: .95rem; color: var(--muted); margin-top: .4rem; font-weight: 600; }
+  .pod.empty { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 1.2rem; font-weight: 700; }
+
+  .lower { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; grid-template-rows: minmax(0, 1fr); gap: 1rem; min-height: 0; flex: 1; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 1.2rem; }
+  .board { padding: .6rem .4rem; overflow-y: scroll; overflow-x: hidden; min-height: 0; display: flex; flex-direction: column;
+    scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.3) transparent; }
+  .board::-webkit-scrollbar { width: .65rem; }
+  .board::-webkit-scrollbar-thumb { background: rgba(255,255,255,.28); border-radius: 99px; }
+  .board::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.45); }
+  .board::-webkit-scrollbar-track { background: rgba(255,255,255,.05); border-radius: 99px; }
+  .cols { display: grid; gap: 0 2rem; flex: none; }
+  .cols.tight th { padding: .25rem .5rem; }
+  .cols.tight td { font-size: .86rem; padding: .1rem .4rem; }
+  .cols.tight .at { font-size: .72rem; min-width: 2.6rem; padding: .12rem .2rem; }
+  .cols.tight .nm { font-size: .95rem; } .cols.tight .nm small { font-size: .62rem; }
+  .cols.tight .avg { font-size: 1.08rem; } .cols.tight .best { font-size: .82rem; }
+  .cols.tight .rk { width: 2rem; font-size: .85rem; } .cols.tight .rk i { width: 1.15rem; height: 1.15rem; font-size: .72rem; }
+  table { width: 100%; border-collapse: collapse; }
+  th { font-size: .85rem; color: var(--muted); font-weight: 700; text-align: left; padding: .5rem .8rem; border-bottom: 1px solid var(--line); letter-spacing: .05em; }
+  td { padding: .42rem .8rem; border-bottom: 1px solid rgba(255,255,255,.05); font-size: 1.25rem; vertical-align: middle; }
+  tr.me td { background: rgba(79,140,255,.12); }
+  tr.flash td { animation: flash 2.4s ease-out; }
+  @keyframes flash { 0% { background: rgba(253,224,71,.55); } 100% { background: transparent; } }
+  .rk { font-weight: 900; font-size: 1.2rem; width: 4rem; color: var(--muted); }
+  .rk i { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: .5rem; font-style: normal; background: rgba(255,255,255,.08); }
+  .rk.r1 i { background: var(--gold); color: #1a1300; } .rk.r2 i { background: var(--silver); color: #0f172a; } .rk.r3 i { background: var(--bronze); color: #1a0a00; }
+  .nm { font-weight: 800; font-size: 1.35rem; white-space: nowrap; }
+  .nm small { color: var(--muted); font-weight: 600; font-size: .8rem; margin-left: .4rem; }
+  .avg { font-weight: 900; font-size: 1.6rem; color: #fff; }
+  .avg.dnf { color: var(--red); font-size: 1.2rem; }
+  .best { color: var(--green); font-weight: 800; }
+  .attempts { display: flex; gap: .35rem; }
+  .at { min-width: 4.6rem; text-align: center; padding: .25rem .4rem; border-radius: .45rem; background: rgba(255,255,255,.06); font-weight: 700; font-size: 1rem; white-space: nowrap; }
+  .at.b { outline: 1.5px solid var(--green); color: var(--green); }
+  .at.w { opacity: .45; }
+  .at.d { background: rgba(248,113,113,.18); color: var(--red); }
+  .at.p { background: rgba(251,146,60,.18); color: var(--orange); }
+  .at.n { opacity: .3; }
+  .dense td { font-size: 1.05rem; padding: .26rem .5rem; white-space: nowrap; } .dense .at { min-width: 3rem; padding: .2rem .25rem; font-size: .82rem; } .dense .nm { font-size: 1.08rem; } .dense .nm small { font-size: .7rem; margin-left: .25rem; } .dense .avg { font-size: 1.3rem; } .dense .best { font-size: .95rem; } .dense .rk { width: 2.4rem; font-size: 1rem; } .dense .rk i { width: 1.7rem; height: 1.7rem; } .dense .attempts { gap: .25rem; }
+  .feed { padding: 1rem 1.1rem; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .feed h3 { margin: 0 0 .7rem; font-size: 1rem; color: var(--muted); letter-spacing: .1em; display: flex; align-items: center; gap: .5rem; }
+  .feed-list { overflow: hidden; flex: 1; display: flex; flex-direction: column; gap: .45rem; }
+  .fi { display: flex; align-items: center; gap: .6rem; padding: .5rem .7rem; border-radius: .7rem; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.05); animation: slideIn .35s ease-out; }
+  @keyframes slideIn { from { transform: translateX(1rem); opacity: 0; } to { transform: none; opacity: 1; } }
+  .fi .fn { font-weight: 800; font-size: 1.1rem; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fi .fv { font-weight: 900; color: var(--yellow); font-size: 1.1rem; }
+  .fi .ft { font-size: .75rem; color: var(--muted); }
+
+  footer { display: flex; justify-content: space-between; align-items: center; padding: .6rem 1.6rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; font-weight: 600; }
+  footer b { color: #c7d2fe; }
+
+  /* 颁奖模式 */
+  body.award main { justify-content: center; }
+  .award-stage { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 1.5rem; align-items: end; width: 100%; max-width: 110rem; margin: 0 auto; }
+  .award-pod { text-align: center; border-radius: 1.5rem; padding: 2rem 1.5rem 2.5rem; border: 1px solid var(--line); background: var(--card); position: relative; animation: rise .8s ease-out both; }
+  @keyframes rise { from { transform: translateY(3rem); opacity: 0; } to { transform: none; opacity: 1; } }
+  .award-pod.p2 { animation-delay: .2s; } .award-pod.p3 { animation-delay: .4s; }
+  @media (prefers-reduced-motion: reduce) { .award-pod { animation: none; } }
+  .award-pod.first { padding: 3rem 2rem 3.5rem; background: linear-gradient(160deg, rgba(251,191,36,.28), rgba(251,191,36,.05)); border-color: rgba(251,191,36,.6); box-shadow: 0 20px 80px rgba(251,191,36,.15); }
+  .award-pod.second { background: linear-gradient(160deg, rgba(203,213,225,.2), rgba(203,213,225,.04)); border-color: rgba(203,213,225,.5); }
+  .award-pod.third { background: linear-gradient(160deg, rgba(251,146,60,.22), rgba(251,146,60,.04)); border-color: rgba(251,146,60,.5); }
+  .award-medal { width: 5rem; height: 5rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 2.2rem; font-weight: 900; margin-bottom: 1rem; background: var(--gold); color: #1a1300; box-shadow: 0 0 0 .6rem rgba(251,191,36,.18); }
+  .award-pod.second .award-medal { background: var(--silver); color: #0f172a; box-shadow: 0 0 0 .6rem rgba(203,213,225,.15); }
+  .award-pod.third .award-medal { background: var(--bronze); color: #1a0a00; box-shadow: 0 0 0 .6rem rgba(251,146,60,.15); }
+  .award-name { font-size: 3rem; font-weight: 900; line-height: 1.1; }
+  .award-pod.first .award-name { font-size: 4rem; }
+  .award-avg { font-size: 3rem; font-weight: 900; color: var(--gold); margin-top: .8rem; }
+  .award-pod.first .award-avg { font-size: 4.4rem; }
+  .award-sub { color: var(--muted); font-size: 1.1rem; margin-top: .6rem; font-weight: 600; }
+  .award-title { text-align: center; font-size: 3rem; font-weight: 900; letter-spacing: .15em; margin: 0 0 1rem; background: linear-gradient(90deg, #fde047, #fb923c, #fde047); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+  .confetti span { position: absolute; top: -2rem; width: .6rem; height: 1.2rem; opacity: .9; animation: fall linear infinite; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+
+  .empty-state { grid-column: 1 / -1; text-align: center; padding: 5rem 1rem; color: var(--muted); font-size: 1.4rem; line-height: 2; }
+  .empty-state b { color: var(--yellow); font-size: 1.1rem; }
+
+  /* ---------- 详情按钮与展开面板 ---------- */
+  .dtl { margin-left: .45rem; padding: .1rem .6rem; font-size: .72rem; font-weight: 800; border-radius: 99px; border: 1px solid var(--line); background: rgba(255,255,255,.06); color: var(--muted); vertical-align: middle; transition: .15s; }
+  .dtl:hover, .dtl.on { color: #fff; border-color: var(--pri); background: rgba(79,140,255,.3); }
+  tr.detail-row td { padding: .5rem .8rem .8rem; background: rgba(255,255,255,.035); border-bottom: 1px solid var(--line); white-space: normal; }
+  .dbox { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.4rem; }
+  .dstat { display: flex; align-items: baseline; gap: .45rem; }
+  .dstat small { color: var(--muted); font-size: .72rem; font-weight: 700; }
+  .dstat b { font-size: 1.3rem; font-weight: 900; }
+  .dstat.best b { color: var(--green); }
+  .dattempts { display: flex; gap: .4rem; margin-left: auto; }
+  .dattempts .at { font-size: .95rem; min-width: 4.2rem; padding: .38rem .5rem; }
+  .dattempts .at.w { opacity: 1; color: #fda4af; background: rgba(248,113,113,.14); }   /* 最差：红色（计算平均时去掉） */
+  .dlegend { flex-basis: 100%; font-size: .68rem; color: var(--muted); display: flex; gap: 1rem; flex-wrap: wrap; }
+  .dlegend i { display: inline-block; width: .7rem; height: .7rem; border-radius: .2rem; margin-right: .3rem; vertical-align: middle; }
+  .dempty { color: var(--muted); font-size: .9rem; font-weight: 600; }
+
+  /* 窄屏 / 小窗口：顶栏自动收缩，项目标签换行而不是被裁切 */
+  @media (max-width: 2000px) {
+    .logo-name { max-width: 11rem; }
+    .evt { padding: .45rem .75rem; }
+    .pill { padding: .35rem .7rem; }
+    header { gap: .8rem; padding: .6rem 1.2rem; }
+  }
+  @media (max-width: 1250px) {
+    .logo-sub, .clock { display: none; }
+    .logo-name { font-size: .95rem; max-width: 7rem; }
+    .live span, .live { font-size: .8rem; }
+    .hstat { gap: .6rem; }
+    .ctl button { padding: .35rem .65rem; font-size: .8rem; }
+  }
+
+  /* ================= 手机版布局（自动识别，或访问 /m）================= */
+  html.mobile { font-size: 16px; height: auto; }
+  html.mobile body { height: auto; max-height: none; min-height: 100vh; overflow: auto; -webkit-overflow-scrolling: touch; }
+  html.mobile header { position: sticky; top: 0; z-index: 10; flex-wrap: wrap; gap: .5rem .75rem; padding: .6rem .9rem; min-width: 0; }
+  html.mobile .logo { flex: 1 1 auto; min-width: 0; gap: .5rem; }
+  html.mobile .logo svg { width: 1.9rem; height: 1.9rem; }
+  html.mobile .logo-name { font-size: 1rem; max-width: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html.mobile .evtabs { flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto; gap: .4rem; padding-bottom: .15rem; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  html.mobile .evtabs::-webkit-scrollbar { display: none; }
+  html.mobile .evt { padding: .4rem .7rem; font-size: .9rem; border-radius: .6rem; white-space: nowrap; }
+  html.mobile .evt small { font-size: .65rem; }
+  html.mobile .hstat { flex: 1 1 100%; justify-content: space-between; gap: .5rem; min-width: 0; }
+  html.mobile .live { font-size: .8rem; flex: none; }
+  html.mobile .pill { display: none; }                    /* 赛制说明已在标题下方完整显示 */
+  html.mobile .clock { display: none; }
+  html.mobile .ctl { flex: none; gap: .35rem; }
+  html.mobile .ctl button { padding: .3rem .55rem; font-size: .75rem; }
+  html.mobile main { padding: .8rem .9rem 1rem; gap: .7rem; min-height: 0; }
+  html.mobile .title-row { gap: .5rem .75rem; }
+  html.mobile .title-row h1 { font-size: 1.45rem; }
+  html.mobile .title-row .round { font-size: 1rem; }
+  html.mobile .round-chip { font-size: 1rem; padding: .1rem .7rem; }
+  html.mobile .fmt { font-size: .75rem; flex-basis: 100%; line-height: 1.5; }
+  html.mobile .progress { margin-left: 0; flex-basis: 100%; font-size: .8rem; }
+  html.mobile .pbar { flex: 1; width: auto; }
+  html.mobile #boardView { gap: .7rem; }
+  html.mobile .podium { grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+  html.mobile .pod, html.mobile .pod.first { min-height: 0; padding: .6rem .7rem .7rem; border-radius: .8rem; }
+  html.mobile .pod-medal { width: 1.5rem; height: 1.5rem; font-size: .75rem; margin-bottom: .3rem; }
+  html.mobile .pod-rank { font-size: 2.2rem; right: .5rem; top: .3rem; }
+  html.mobile .pod-name, html.mobile .pod.first .pod-name { font-size: .95rem; }
+  html.mobile .pod-avg, html.mobile .pod.first .pod-avg { font-size: 1.3rem; }
+  html.mobile .pod-sub { font-size: .65rem; }
+  html.mobile .lower { grid-template-columns: 1fr; grid-template-rows: auto; flex: none; }
+  html.mobile .board { overflow: visible; padding: .3rem .2rem; }
+  html.mobile th { font-size: .7rem; padding: .45rem .5rem; }
+  html.mobile td { font-size: .95rem; padding: .5rem; }
+  html.mobile .rk { width: 2.2rem; font-size: .9rem; }
+  html.mobile .rk i { width: 1.7rem; height: 1.7rem; border-radius: .4rem; font-size: .8rem; }
+  html.mobile .nm { font-size: 1rem; }
+  html.mobile .nm small { font-size: .7rem; margin-left: .3rem; }
+  html.mobile .avg { font-size: 1.1rem; }
+  html.mobile .avg.dnf { font-size: .9rem; }
+  html.mobile .best { font-size: .85rem; }
+  html.mobile .feed { padding: .7rem .8rem; }
+  html.mobile .feed h3 { font-size: .8rem; margin-bottom: .5rem; }
+  html.mobile .fi { padding: .45rem .6rem; }
+  html.mobile .fi .fn { font-size: .9rem; }
+  html.mobile .fi .fv { font-size: .95rem; }
+  html.mobile footer { flex-direction: column; gap: .3rem; padding: .6rem .9rem .9rem; font-size: .7rem; text-align: center; }
+  html.mobile .empty-state { padding: 2.5rem 1rem; font-size: 1rem; line-height: 1.8; }
+  html.mobile .dtl { font-size: .68rem; padding: .05rem .55rem; margin-left: .35rem; }
+  html.mobile tr.detail-row td { padding: .4rem .5rem .7rem; }
+  html.mobile .dstat b { font-size: 1.15rem; }
+  html.mobile .dattempts { margin-left: 0; flex-basis: 100%; gap: .3rem; }
+  html.mobile .dattempts .at { flex: 1; min-width: 0; font-size: .85rem; padding: .4rem .2rem; }
+  /* 颁奖模式：手机上改为竖排名单，第一名在最上面 */
+  html.mobile body.award main { justify-content: flex-start; }
+  html.mobile .award-title { font-size: 1.3rem; letter-spacing: .05em; margin-bottom: .8rem; }
+  html.mobile .award-stage { grid-template-columns: 1fr; gap: .8rem; max-width: 26rem; }
+  html.mobile .award-pod, html.mobile .award-pod.first { padding: 1rem 1.1rem; display: grid; grid-template-columns: auto 1fr auto; align-items: center; text-align: left; gap: .9rem; }
+  html.mobile .award-medal { width: 2.6rem; height: 2.6rem; font-size: 1.2rem; margin: 0; box-shadow: none; }
+  html.mobile .award-name, html.mobile .award-pod.first .award-name { font-size: 1.15rem; }
+  html.mobile .award-avg, html.mobile .award-pod.first .award-avg { font-size: 1.2rem; margin: 0; }
+  html.mobile .award-sub { display: none; }
+  html.mobile .award-pod.p1 { order: 1; } html.mobile .award-pod.p2 { order: 2; } html.mobile .award-pod.p3 { order: 3; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 36 36"><g>
+      <rect x="1" y="1" width="10" height="10" rx="2" fill="#fff"/><rect x="13" y="1" width="10" height="10" rx="2" fill="#ef4444"/><rect x="25" y="1" width="10" height="10" rx="2" fill="#f87171"/>
+      <rect x="1" y="13" width="10" height="10" rx="2" fill="#fde047"/><rect x="13" y="13" width="10" height="10" rx="2" fill="#22c55e"/><rect x="25" y="13" width="10" height="10" rx="2" fill="#3b82f6"/>
+      <rect x="1" y="25" width="10" height="10" rx="2" fill="#fb923c"/><rect x="13" y="25" width="10" height="10" rx="2" fill="#2563eb"/><rect x="25" y="25" width="10" height="10" rx="2" fill="#fde047"/>
+    </g></svg>
+    <div><div class="logo-name" id="compName">魔方比赛成绩系统</div><div class="logo-sub">LIVE LEADERBOARD · 实时成绩榜</div></div>
+  </div>
+  <nav class="evtabs" id="evtabs"></nav>
+  <div class="hstat">
+    <span class="live" id="live"><i></i>实时同步</span>
+    <span class="pill" id="fmtPill">Ao5</span>
+    <span class="clock num" id="clock">--:--:--</span>
+    <div class="ctl">
+      <button id="btnRotate" title="自动轮播所有项目 (R)">轮播</button>
+      <button id="btnAward" title="颁奖模式 (A)">颁奖</button>
+      <button id="btnFull" title="全屏 (F)">全屏</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="title-row">
+    <h1 id="evTitle">--</h1>
+    <span id="roundChips" style="display:flex;gap:.5rem"></span>
+    <span class="fmt" id="fmtText"></span>
+    <div class="progress"><span id="progText">--</span><div class="pbar"><div id="progBar" style="width:0"></div></div></div>
+  </div>
+
+  <section id="boardView" style="display:flex;flex-direction:column;gap:1rem;flex:1;min-height:0">
+    <div class="podium" id="podium"></div>
+    <div class="lower">
+      <div class="card board"><div class="cols" id="cols"></div></div>
+      <aside class="card feed"><h3>⚡ 实时动态</h3><div class="feed-list" id="feed"></div></aside>
+    </div>
+  </section>
+
+  <section id="awardView" class="hide" style="flex:1;display:flex;flex-direction:column;justify-content:center">
+    <div class="award-title" id="awardTitle">🏆 颁奖 · 三阶速拧 决赛</div>
+    <div class="award-stage" id="awardStage"></div>
+    <div class="confetti" id="confetti"></div>
+  </section>
+</main>
+
+<footer><span id="footOrg">--</span><span><b id="footName">--</b> · 数据实时同步 · 登记端保存后 1 秒内更新</span></footer>
+
+<script src="/wca.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const { DNF, DNS, finalTime, calcAverage, fmt, rank } = WCA;
+/* 赛制：轮次可单独设置（如三阶 初赛 Ao3 / 决赛 Ao5），未设置时沿用项目默认 */
+const fmtOf = (e, r) => (r && r.format) || (e && e.format) || 'ao5';
+const nOf = (e, r) => (fmtOf(e, r) === 'ao3' ? 3 : 5);
+const fmtName = (e, r) => (fmtOf(e, r) === 'ao3' ? 'Ao3' : 'Ao5');
+const fmtRule = (e, r) => (fmtOf(e, r) === 'ao3' ? '三次全部计入取平均' : '去掉最好与最差取平均');
+
+const params = new URLSearchParams(location.search);
+/* 手机版：窗口宽度 ≤ 760px 自动启用；/m 或 ?mobile=1 强制启用；?desktop=1 强制关闭 */
+const mqMobile = window.matchMedia('(max-width: 760px)');
+let IS_MOBILE = params.get('mobile') === '1' || location.pathname === '/m' || (params.get('desktop') !== '1' && mqMobile.matches);
+document.documentElement.classList.toggle('mobile', IS_MOBILE);
+let S = null, connOk = false;
+let ui = { eventId: params.get('event'), roundId: params.get('round'), rotate: params.get('auto') === '1', award: params.get('mode') === 'award' };
+let prevStamp = {}, firstRender = true, rotateTimer = null;
+const openDetails = new Set();           // 已展开详情的选手 id（数据刷新时保持展开）
+
+function ev() { return S && S.events.find(e => e.id === ui.eventId); }
+function round() { const e = ev(); return e && e.rounds.find(r => r.id === ui.roundId); }
+function partsOf(e, r) { return Array.isArray(r.participants) ? S.competitors.filter(c => r.participants.includes(c.id)) : S.competitors; }
+function rowsOf(e, r) {
+  const map = (S.results[e.id] || {})[r.id] || {};
+  return rank(partsOf(e, r).map(c => ({ id: c.id, attempts: (map[c.id] && map[c.id].attempts) || [], n: nOf(e, r), cutoff: e.cutoff, cutoffAsDnf: S.meta.cutoffAsDnf })));
+}
+function hasResults(e, r) { const m = (S.results[e.id] || {})[r.id] || {}; return Object.values(m).some(x => (x.attempts || []).some(a => finalTime(a) !== null)); }
+function allRounds() { const out = []; for (const e of S.events) for (const r of e.rounds) out.push({ e, r }); return out; }
+
+let lastSig = '';
+async function load() {
+  try { const res = await fetch('/api/state', { cache: 'no-store' }); S = await res.json(); setConn(true); }
+  catch (e) { setConn(false); return; }
+  const sig = JSON.stringify([S.meta, S.competitors, S.events, S.results]);   // 数据没变就不重绘，避免轮询时闪动、滚动位置跳动
+  const changed = sig !== lastSig; lastSig = sig;
+  if (!changed && !firstRender) return;
+  if (!S.events.length) return;
+  if (!ev()) ui.eventId = S.events[0].id;
+  if (!round()) ui.roundId = ev().rounds[0].id;
+  $('#compName').textContent = S.meta.name || '魔方比赛成绩系统';
+  $('#footName').textContent = S.meta.name || '';
+  $('#footOrg').textContent = S.meta.organizer || '';
+  window.__renders = (window.__renders || 0) + 1;
+  render();
+  requestAnimationFrame(fitTable);
+  setTimeout(fitTable, 300);
+  firstRender = false;
+}
+function setConn(ok) { connOk = ok; const l = $('#live'); l.style.opacity = ok ? 1 : .4; l.innerHTML = ok ? '<i></i>实时同步' : '<i style="background:#f87171"></i>重连中…'; }
+let lastBeat = Date.now();
+function connect() {
+  try {
+    const es = new EventSource('/api/stream');
+    ['open', 'connected', 'update', 'ping'].forEach(n => es.addEventListener(n, () => { lastBeat = Date.now(); }));
+    es.addEventListener('update', () => load());
+    es.onopen = () => setConn(true);
+    es.onerror = () => { setConn(false); lastBeat = Date.now(); };
+  } catch (e) {}
+  /* 心跳看门狗：连接"看似正常"但 6 秒内没有任何消息（如经 Cloudflare 等代理被缓冲）时，自动改为每 2 秒轮询 */
+  setInterval(() => { if (Date.now() - lastBeat > 6000) { lastBeat = Date.now() - 4000; window.__polls = (window.__polls || 0) + 1; load(); } }, 2000);
+}
+setInterval(() => { if (!connOk) load(); }, 6000);
+
+let lastCtx = '';
+function render() {
+  const ctx = ui.eventId + '|' + ui.roundId;
+  if (ctx !== lastCtx) { openDetails.clear(); lastCtx = ctx; }      // 切换项目/轮次时收起详情
+  renderTabs(); renderTitle(); renderPodium(); renderTable(); renderFeed(); renderAward();
+  prevStamp = {}; for (const e of S.events) for (const r of e.rounds) { const m = (S.results[e.id] || {})[r.id] || {}; for (const cid of Object.keys(m)) prevStamp[e.id + '|' + r.id + '|' + cid] = m[cid].updatedAt; }
+  firstRender = false;
+}
+function renderTabs() {
+  const nav = $('#evtabs');
+  nav.innerHTML = S.events.map(e => {
+    const done = e.rounds.every(r => { const rows = rowsOf(e, r).filter(x => typeof x.avg === 'number' || x.avg === DNF); return rows.length && rows.length >= partsOf(e, r).length; });
+    return `<button class="evt ${e.id === ui.eventId ? 'active' : ''} ${done ? 'done' : ''}" data-e="${e.id}" title="${esc(e.name)}">${esc(e.short || e.name)}<small>${e.rounds.map(x => esc(x.name) + (e.rounds.length > 1 ? ' ' + fmtName(e, x) : '')).join('·')}${e.rounds.length === 1 ? ' ' + fmtName(e, e.rounds[0]) : ''}${e.cutoff ? ' ' + fmt(e.cutoff) : ''}</small></button>`;
+  }).join('');
+  nav.querySelectorAll('.evt').forEach(b => b.onclick = () => {
+    ui.eventId = b.dataset.e; ui.roundId = ev().rounds[0].id; stopRotate(); render();
+  });
+}
+function renderTitle() {
+  const e = ev(), r = round();
+  $('#evTitle').textContent = e.name;
+  $('#roundChips').innerHTML = e.rounds.length > 1
+    ? e.rounds.map(x => `<button class="round-chip num ${x.id === r.id ? 'on' : ''}" data-r="${x.id}">${esc(x.name)}</button>`).join('')
+    : `<span class="round-chip on">${esc(r.name)}</span>`;
+  $('#roundChips').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { ui.roundId = b.dataset.r; render(); });
+  $('#fmtText').textContent = `赛制 ${fmtName(e, r)} · ${fmtRule(e, r)}${e.cutoff ? ' · 及格线 ' + fmt(e.cutoff) + '（超时判 DNF）' : ' · 无及格线'}`;
+  $('#fmtPill').innerHTML = `${fmtName(e, r)}${e.cutoff ? ' · <b>' + fmt(e.cutoff) + '</b>' : ''}`;
+  const parts = partsOf(e, r); const map = (S.results[e.id] || {})[r.id] || {};
+  const done = parts.filter(c => map[c.id] && (map[c.id].attempts || []).filter(a => finalTime(a) !== null).length >= nOf(e, r)).length;
+  $('#progText').textContent = `已登记 ${done} / ${parts.length}`;
+  $('#progBar').style.width = (parts.length ? done / parts.length * 100 : 0) + '%';
+}
+function attemptChips(a, calc) {
+  /* 并列时只标记第一次出现的最好/最差（Ao5 只去掉一次最好、一次最差） */
+  const numIdx = a.map((x, i) => typeof calc.finals[i] === 'number' ? i : -1).filter(i => i >= 0);
+  const bi = numIdx.find(i => calc.finals[i] === calc.best), wi = numIdx.find(i => calc.finals[i] === calc.worst);
+  return a.map((x, i) => {
+    const f = calc.finals[i]; const eff = calc.eff[i];
+    let cls = 'at num', txt = '--';
+    if (f === DNF || f === DNS) { cls += ' d'; txt = f; }
+    else if (typeof f === 'number') {
+      txt = fmt(f) + (x.pen === '+2' ? '+' : '');
+      if (x.pen === '+2') cls += ' p';
+      if (eff === DNF) { cls += ' d'; txt = fmt(f) + ' 超时'; }
+      else if (typeof calc.avg === 'number' && i === bi) cls += ' b';
+      else if (typeof calc.avg === 'number' && calc.n !== 3 && i === wi && calc.dnfCount === 0) cls += ' w';   // Ao3 三次全计入，不标"最差"
+    } else cls += ' n';
+    return `<span class="${cls}">${txt}</span>`;
+  }).join('');
+}
+function renderPodium() {
+  const e = ev(), r = round();
+  const rows = rowsOf(e, r).filter(x => typeof x.avg === 'number');
+  const pick = i => rows[i];
+  const card = (row, cls, medal) => {
+    if (!row) return `<div class="pod ${cls} empty">虚位以待</div>`;
+    const c = S.competitors.find(x => x.id === row.id) || { name: '?' };
+    return `<div class="pod ${cls}">
+      <div class="pod-rank">${medal}</div>
+      <div class="pod-medal">${medal}</div>
+      <div class="pod-name">${esc(c.name)}<small style="font-size:.55em;color:var(--muted);font-weight:600;margin-left:.4em">#${String(c.no || 0).padStart(2, '0')}</small></div>
+      <div class="pod-avg num">${fmt(row.avg)}</div>
+      <div class="pod-sub">单次最佳 <span class="num" style="color:#fff">${fmt(row.best)}</span> · ${esc(r.name)}</div>
+    </div>`;
+  };
+  $('#podium').innerHTML = card(pick(1), 'second', '2') + card(pick(0), 'first', '1') + card(pick(2), 'third', '3');
+  $('#podium').style.display = (IS_MOBILE && !rows.length) ? 'none' : '';     // 手机上没有成绩时不显示三个"虚位以待"
+}
+function renderTable() {
+  const e = ev(), r = round();
+  const rows = rowsOf(e, r);
+  const map = (S.results[e.id] || {})[r.id] || {};
+  const n = rows.length;
+  const cols = IS_MOBILE ? 1 : n <= 10 ? 1 : n <= 24 ? 2 : 3;
+  const showAttempts = !IS_MOBILE && cols < 3 && (window.innerWidth / cols) >= 600;
+  const per = Math.ceil(n / cols);
+  const wrap = $('#cols');
+  wrap.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  if (!n) { wrap.innerHTML = `<div class="empty-state">暂无选手数据<br><b>请在登记端「选手管理」导入名单，然后开始登记成绩</b></div>`; return; }
+  let html = '';
+  for (let c = 0; c < cols; c++) {
+    const slice = rows.slice(c * per, (c + 1) * per);
+    html += `<table class="${cols > 1 ? 'dense' : ''}"><thead><tr><th>排名</th><th>选手</th><th>平均</th><th>最佳</th>${showAttempts ? '<th>五次成绩</th>' : ''}</tr></thead><tbody>`;
+    slice.forEach((row, i) => {
+      const pos = c * per + i;
+      const comp = S.competitors.find(x => x.id === row.id) || {};
+      const rec = map[row.id];
+      const isNew = !firstRender && rec && rec.updatedAt && prevStamp[e.id + '|' + r.id + '|' + row.id] !== rec.updatedAt;
+      const has = typeof row.avg === 'number';
+      const rkCls = pos === 0 ? 'r1' : pos === 1 ? 'r2' : pos === 2 ? 'r3' : '';
+      const rankTxt = has || row.avg === DNF ? pos + 1 : '';
+      const ncol = 4 + (showAttempts ? 1 : 0);
+      html += `<tr class="${isNew ? 'flash' : ''}">
+        <td><span class="rk ${rkCls}">${rankTxt ? '<i>' + rankTxt + '</i>' : ''}</span></td>
+        <td><span class="nm">${esc(comp.name)}<small>#${String(comp.no || 0).padStart(2, '0')}</small><button class="dtl ${openDetails.has(row.id) ? 'on' : ''}" data-d="${row.id}" title="查看 ${nOf(e, r)} 次成绩">详情</button></span></td>
+        <td><span class="avg num ${row.avg === DNF ? 'dnf' : ''}">${row.avg === null ? '--' : (row.avg === DNF ? 'DNF' : fmt(row.avg))}</span></td>
+        <td><span class="best num">${typeof row.best === 'number' ? fmt(row.best) : '--'}</span></td>
+        ${showAttempts ? `<td><div class="attempts">${attemptChips((rec && rec.attempts) || [], row.calc || row)}</div></td>` : ''}
+      </tr>`;
+      if (openDetails.has(row.id)) html += detailRow(rec, row, e, ncol, r);
+    });
+    html += '</tbody></table>';
+  }
+  wrap.innerHTML = html;
+  wrap.querySelectorAll('.dtl').forEach(b => b.onclick = () => { const id = b.dataset.d; openDetails.has(id) ? openDetails.delete(id) : openDetails.add(id); renderTable(); });
+  fitTable();
+}
+/* 详情面板：平均、单次最佳、五次成绩（最好绿 / 最差红 / +2 橙 / DNF 红底） */
+function detailRow(rec, row, e, ncol, r) {
+  const a = ((rec && rec.attempts) || []).slice(0, nOf(e, r));     // 只显示当前赛制的次数（Ao3 显示前 3 次）
+  if (!a.some(x => finalTime(x) !== null)) return `<tr class="detail-row"><td colspan="${ncol}"><div class="dbox"><span class="dempty">尚未登记成绩</span></div></td></tr>`;
+  const c = calcAverage(a, nOf(e, r), e.cutoff, S.meta.cutoffAsDnf);
+  const nn = nOf(e, r);
+  const avgTxt = c.avg === null ? '--' : c.avg === DNF ? 'DNF' : fmt(c.avg);
+  const legend = nn === 3
+    ? `<div class="dlegend"><span><i style="outline:1.5px solid var(--green)"></i>最好</span><span><i style="background:rgba(251,146,60,.3);color:var(--orange)"></i>+2</span><span><i style="background:rgba(248,113,113,.35)"></i>DNF / 超时</span><span>Ao3：三次全部计入平均，有 DNF 则平均为 DNF</span></div>`
+    : `<div class="dlegend"><span><i style="outline:1.5px solid var(--green)"></i>最好</span><span><i style="background:rgba(248,113,113,.3)"></i>最差（算平均时去掉）</span><span><i style="background:rgba(251,146,60,.3);color:var(--orange)"></i>+2</span><span><i style="background:rgba(248,113,113,.35)"></i>DNF / 超时</span><span>第1次 → 第5次</span></div>`;
+  return `<tr class="detail-row"><td colspan="${ncol}"><div class="dbox">
+    <span class="dstat"><small>平均</small><b class="num ${c.avg === DNF ? 'dnf' : ''}" style="${c.avg === DNF ? 'color:var(--red);font-size:1.1rem' : ''}">${avgTxt}</b></span>
+    <span class="dstat best"><small>单次最佳</small><b class="num">${typeof c.best === 'number' ? fmt(c.best) : '--'}</b></span>
+    <div class="dattempts">${attemptChips(a, c)}</div>${legend}
+  </div></td></tr>`;
+}
+/* 行数略多时先压缩行高尽量一屏放下，仍放不下则容器可滚动 */
+function fitTable() {
+  const board = document.querySelector('.board'), cols = $('#cols');
+  cols.classList.remove('tight');
+  if (IS_MOBILE || ui.award || !board) return;           // 手机版页面自然滚动，不需要压缩行高
+  if (board.scrollHeight > board.clientHeight + 2) cols.classList.add('tight');
+}
+function renderFeed() {
+  const e = ev(), r = round();
+  const map = (S.results[e.id] || {})[r.id] || {};
+  const items = Object.keys(map).map(cid => ({ cid, ...map[cid] })).filter(x => x.attempts && x.attempts.some(a => finalTime(a) !== null)).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 9);
+  $('#feed').innerHTML = items.length ? items.map(x => {
+    const c = S.competitors.find(y => y.id === x.cid) || {};
+    const calc = calcAverage(x.attempts, nOf(e, r), e.cutoff, S.meta.cutoffAsDnf);
+    const t = new Date(x.updatedAt);
+    return `<div class="fi"><span class="fn">${esc(c.name)}</span><span class="fv num">${calc.avg === null ? '…' : calc.avg === DNF ? 'DNF' : fmt(calc.avg)}</span><span class="ft num">${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}</span></div>`;
+  }).join('') : '<div style="color:var(--muted);font-size:.95rem;padding:.5rem">等待第一位选手登记成绩…</div>';
+}
+function renderAward() {
+  document.body.classList.toggle('award', ui.award);
+  $('#boardView').classList.toggle('hide', ui.award);
+  $('#awardView').classList.toggle('hide', !ui.award);
+  $('#btnAward').classList.toggle('on', ui.award);
+  if (!ui.award) { $('#confetti').innerHTML = ''; fitTable(); return; }
+  const e = ev(), r = round();
+  $('#awardTitle').textContent = `🏆 ${e.name} · ${r.name}`;
+  const rows = rowsOf(e, r).filter(x => typeof x.avg === 'number').slice(0, 3);
+  const card = (row, cls, label) => {
+    if (!row) return `<div class="award-pod ${cls}" style="color:var(--muted)"><div class="award-medal" style="background:rgba(255,255,255,.08);color:var(--muted);box-shadow:none">${label}</div><div class="award-name" style="font-size:1.8rem">虚位以待</div></div>`;
+    const c = S.competitors.find(x => x.id === row.id) || {};
+    return `<div class="award-pod ${cls}"><div class="award-medal">${label}</div><div class="award-name">${esc(c.name)}</div><div class="award-avg num">${fmt(row.avg)}</div><div class="award-sub">单次最佳 ${fmt(row.best)} · ${fmtName(e, r)}</div></div>`;
+  };
+  $('#awardStage').innerHTML = card(rows[1], 'second p2', '🥈') + card(rows[0], 'first p1', '🥇') + card(rows[2], 'third p3', '🥉');
+  if (!$('#confetti').children.length) {
+    const colors = ['#fbbf24', '#f87171', '#60a5fa', '#34d399', '#fde047', '#c084fc', '#fb923c'];
+    let html = '';
+    for (let i = 0; i < 70; i++) {
+      const left = Math.random() * 100, delay = Math.random() * 6, dur = 5 + Math.random() * 5, w = 6 + Math.random() * 8;
+      html += `<span style="left:${left}%;width:${w}px;height:${w * 1.8}px;background:${colors[i % colors.length]};animation-duration:${dur}s;animation-delay:${delay}s;border-radius:${Math.random() > .5 ? '50%' : '2px'}"></span>`;
+    }
+    $('#confetti').innerHTML = html;
+  }
+}
+
+/* 轮播 */
+function stopRotate() { ui.rotate = false; clearInterval(rotateTimer); rotateTimer = null; $('#btnRotate').classList.remove('on'); }
+function startRotate() {
+  ui.rotate = true; $('#btnRotate').classList.add('on');
+  clearInterval(rotateTimer);
+  rotateTimer = setInterval(() => {
+    const list = allRounds().filter(x => hasResults(x.e, x.r));
+    if (list.length < 2) return;
+    const cur = list.findIndex(x => x.e.id === ui.eventId && x.r.id === ui.roundId);
+    const next = list[(cur + 1) % list.length];
+    ui.eventId = next.e.id; ui.roundId = next.r.id; render();
+  }, 15000);
+}
+$('#btnRotate').onclick = () => ui.rotate ? stopRotate() : startRotate();
+$('#btnAward').onclick = () => { ui.award = !ui.award; renderAward(); };
+$('#btnFull').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+document.addEventListener('keydown', e => {
+  if (e.key === 'f' || e.key === 'F') $('#btnFull').click();
+  if (e.key === 'a' || e.key === 'A') $('#btnAward').click();
+  if (e.key === 'r' || e.key === 'R') $('#btnRotate').click();
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    const list = allRounds(); const cur = list.findIndex(x => x.e.id === ui.eventId && x.r.id === ui.roundId);
+    const next = list[(cur + (e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length];
+    ui.eventId = next.e.id; ui.roundId = next.r.id; render();
+  }
+});
+let resizeT = null;
+window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => {
+  const m = params.get('mobile') === '1' || location.pathname === '/m' || (params.get('desktop') !== '1' && mqMobile.matches);
+  if (m !== IS_MOBILE) { IS_MOBILE = m; document.documentElement.classList.toggle('mobile', m); fitTable(); }
+  if (S) render();
+}, 200); });
+setInterval(() => { const d = new Date(); $('#clock').textContent = [d.getHours(), d.getMinutes(), d.getSeconds()].map(x => String(x).padStart(2, '0')).join(':'); }, 1000);
+
+load(); if (!params.get('nosse')) connect();
+if (ui.rotate) startRotate();
+</script>
+</body>
+</html>

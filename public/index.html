@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#1e3a8a">
+<title>成绩登记 · 魔方比赛成绩系统</title>
+<style>
+  :root {
+    --bg: #f3f5fa; --card: #ffffff; --line: #e3e8f0; --text: #111827; --muted: #6b7280;
+    --pri: #2563eb; --pri-d: #1d4ed8; --ok: #16a34a; --warn: #dc2626; --plus: #ea580c; --gold: #d97706;
+    --r: 14px; --sh: 0 2px 10px rgba(17, 24, 39, .06);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif; font-size: 16px; }
+  button { font-family: inherit; cursor: pointer; }
+  input, textarea, select { font-family: inherit; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* ---------- 顶栏 ---------- */
+  .topbar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 16px;
+    padding: 10px 20px; background: #fff; border-bottom: 1px solid var(--line); box-shadow: var(--sh); }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+  .brand svg { flex: none; }
+  .brand-name { font-weight: 800; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
+  .brand-sub { font-size: 12px; color: var(--muted); letter-spacing: .08em; }
+  .tabs { display: flex; gap: 6px; background: #eef2f8; padding: 4px; border-radius: 12px; }
+  .tab { border: 0; background: transparent; padding: 9px 18px; border-radius: 9px; font-size: 16px; font-weight: 700; color: #4b5563; }
+  .tab.active { background: #fff; color: var(--pri); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .conn { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); white-space: nowrap; }
+  .conn .dot { width: 10px; height: 10px; border-radius: 50%; background: #9ca3af; }
+  .conn.on .dot { background: var(--ok); box-shadow: 0 0 0 4px rgba(22,163,74,.18); animation: pulse 2s infinite; }
+  .conn.off .dot { background: var(--warn); }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 3px rgba(22,163,74,.25);} 50% { box-shadow: 0 0 0 7px rgba(22,163,74,0);} }
+
+  main { max-width: 1400px; margin: 0 auto; padding: 18px 20px 60px; }
+  .hide { display: none !important; }
+
+  /* ---------- 项目栏 ---------- */
+  .event-bar { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 10px; scrollbar-width: thin; }
+  .ev { flex: none; border: 2px solid var(--line); background: #fff; border-radius: 14px; padding: 10px 16px; text-align: left; min-width: 140px; transition: .15s; }
+  .ev:hover { border-color: #c7d2fe; }
+  .ev.active { border-color: var(--pri); background: #eff6ff; box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+  .ev-name { font-size: 18px; font-weight: 800; display: block; }
+  .ev.active .ev-name { color: var(--pri-d); }
+  .ev-slot { font-size: 12px; color: var(--muted); }
+  .round-bar { display: flex; align-items: center; gap: 10px; margin: 6px 0 14px; flex-wrap: wrap; }
+  .chip { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 7px 18px; font-size: 16px; font-weight: 700; color: #374151; }
+  .chip.active { background: #1f2937; border-color: #1f2937; color: #fff; }
+  .chip small { opacity: .7; font-weight: 600; margin-left: 6px; }
+  .stat-line { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; font-size: 15px; color: var(--muted); margin-bottom: 12px; }
+  .stat-line b { color: var(--text); font-size: 18px; }
+  .progress { flex: 1; min-width: 160px; height: 10px; background: #e5e7eb; border-radius: 99px; overflow: hidden; }
+  .progress > div { height: 100%; background: linear-gradient(90deg, #2563eb, #8b5cf6); border-radius: 99px; transition: width .4s; }
+
+  /* ---------- 登记 ---------- */
+  .entry { display: grid; grid-template-columns: 320px 1fr; gap: 18px; align-items: start; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--sh); }
+  .roster { overflow: hidden; position: sticky; top: 74px; }
+  .roster-head { padding: 12px 14px 8px; }
+  .roster-head input { width: 100%; padding: 11px 14px; border: 2px solid var(--line); border-radius: 10px; font-size: 17px; outline: none; }
+  .roster-head input:focus { border-color: var(--pri); }
+  .roster-list { max-height: calc(100vh - 250px); overflow-y: auto; padding: 6px; }
+  .rost { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; background: transparent;
+    padding: 11px 12px; border-radius: 10px; font-size: 18px; color: var(--text); }
+  .rost:hover { background: #f3f6fb; }
+  .rost.sel { background: #dbeafe; }
+  .rost .no { font-size: 13px; color: #9ca3af; width: 32px; flex: none; }
+  .rost .nm { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rost.done .nm { color: #4b5563; }
+  .rost .avg { font-size: 15px; font-weight: 700; color: var(--ok); }
+  .rost .st { width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; flex: none; }
+  .st.done { background: #dcfce7; color: var(--ok); }
+  .st.part { background: #fef3c7; color: #b45309; }
+  .st.none { border: 2px solid #d1d5db; }
+  .empty { padding: 30px 16px; text-align: center; color: var(--muted); font-size: 15px; line-height: 1.7; }
+
+  .recorder { padding: 18px 20px 20px; }
+  .rec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .rec-name { font-size: 34px; font-weight: 900; letter-spacing: .02em; }
+  .rec-name .no { font-size: 16px; color: #9ca3af; font-weight: 600; margin-left: 8px; }
+  .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+  .badge { padding: 6px 12px; border-radius: 8px; font-size: 14px; font-weight: 700; background: #eef2ff; color: #4338ca; }
+  .badge.warn { background: #fef2f2; color: #b91c1c; }
+  .badge.dark { background: #1f2937; color: #fff; }
+
+  .timer-box { display: flex; align-items: center; gap: 16px; background: #0f172a; color: #fff; border-radius: 12px; padding: 10px 20px; margin-bottom: 14px; }
+  .timer-val { font-size: 56px; font-weight: 900; letter-spacing: .04em; font-variant-numeric: tabular-nums; min-width: 280px; line-height: 1; }
+  .timer-val.run { color: #fde047; }
+  .timer-ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+  .timer-hint { font-size: 13px; color: #94a3b8; margin-left: auto; line-height: 1.5; }
+
+  .attempts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+  .att { border: 2px solid var(--line); border-radius: 14px; padding: 10px 10px 12px; background: #fafbfd; position: relative; transition: .15s; }
+  .att:focus-within { border-color: var(--pri); background: #fff; box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+  .att.dnf { border-color: #fca5a5; background: #fef2f2; }
+  .att.plus { border-color: #fdba74; background: #fff7ed; }
+  .att.over { box-shadow: inset 0 0 0 2px #ef4444; }
+  .att-no { font-size: 13px; font-weight: 800; color: #9ca3af; margin-bottom: 4px; letter-spacing: .1em; }
+  .att-in { width: 100%; border: 0; background: transparent; font-size: 36px; font-weight: 800; text-align: center; outline: none;
+    font-variant-numeric: tabular-nums; padding: 2px 0; border-bottom: 2px dashed #d1d5db; color: var(--text); }
+  .att-in::placeholder { color: #cbd5e1; font-weight: 700; }
+  .att-in.bad { color: var(--warn); border-bottom-color: #ef4444; }
+  .att-final { text-align: center; font-size: 18px; font-weight: 800; color: #374151; margin-top: 6px; min-height: 24px; }
+  .att-final.dnf { color: var(--warn); }
+  .att-final.plus { color: var(--plus); }
+  .att-over-txt { text-align: center; font-size: 12px; color: var(--warn); font-weight: 700; min-height: 16px; }
+  .att-btns { display: flex; gap: 6px; margin-top: 6px; }
+  .mini { flex: 1; border: 1.5px solid #d1d5db; background: #fff; border-radius: 8px; padding: 7px 0; font-size: 15px; font-weight: 800; color: #374151; }
+  .mini.on-p { background: #f97316; border-color: #f97316; color: #fff; }
+  .mini.on-d { background: #ef4444; border-color: #ef4444; color: #fff; }
+
+  .calc-row { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 12px; margin: 18px 0 14px; }
+  .calc { background: #f8fafc; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 14px; text-align: center; }
+  .calc.main { background: linear-gradient(135deg, #1e3a8a, #4c1d95); color: #fff; border: 0; }
+  .calc label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 2px; }
+  .calc.main label { color: #c7d2fe; }
+  .calc b { font-size: 40px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .calc b.dnf { color: var(--warn); }
+  .calc.main b { color: #fde047; }
+  .calc small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .calc.main small { color: #c7d2fe; }
+
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .actions input { padding: 12px 14px; border: 2px solid var(--line); border-radius: 10px; font-size: 16px; min-width: 180px; outline: none; }
+  .btn { border: 2px solid var(--line); background: #fff; color: var(--text); border-radius: 10px; padding: 12px 22px; font-size: 18px; font-weight: 800; transition: .12s; }
+  .btn:hover { border-color: #9ca3af; }
+  .btn.primary { background: var(--pri); border-color: var(--pri); color: #fff; flex: 1; }
+  .btn.primary:hover { background: var(--pri-d); }
+  .btn.ghost { color: var(--muted); }
+  .btn.danger { color: var(--warn); border-color: #fecaca; }
+  .btn.sm { padding: 8px 14px; font-size: 15px; border-radius: 8px; }
+  .rec-hint { margin-top: 12px; font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+  /* ---------- 选手管理 ---------- */
+  .panel { padding: 20px; }
+  .panel h2 { margin: 0 0 14px; font-size: 24px; }
+  .panel textarea { width: 100%; min-height: 180px; border: 2px solid var(--line); border-radius: 12px; padding: 14px; font-size: 17px; line-height: 1.8; outline: none; resize: vertical; }
+  .panel textarea:focus { border-color: var(--pri); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 17px; }
+  .tbl th, .tbl td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; }
+  .tbl th { background: #f8fafc; font-size: 14px; color: var(--muted); position: sticky; top: 0; }
+  .tbl tr:hover td { background: #f8fafc; }
+  .tbl-wrap { max-height: 60vh; overflow: auto; border: 1px solid var(--line); border-radius: 12px; margin-top: 16px; }
+  .del { border: 0; background: #fee2e2; color: #b91c1c; border-radius: 8px; padding: 6px 12px; font-weight: 700; font-size: 14px; }
+
+  /* ---------- 设置 ---------- */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 14px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+  .field input[type=text] { width: 100%; padding: 11px 14px; border: 2px solid var(--line); border-radius: 10px; font-size: 17px; outline: none; }
+  .field input[type=text]:focus { border-color: var(--pri); }
+  .evitem { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .evitem:last-child { border-bottom: 0; }
+  .evitem .nm { font-weight: 800; font-size: 18px; flex: 1; min-width: 120px; }
+  .evitem .sub { font-size: 13px; color: var(--muted); }
+  .evitem input { width: 90px; padding: 6px 8px; border: 1.5px solid var(--line); border-radius: 8px; font-size: 15px; text-align: center; }
+  .link { background: #eef2ff; border: 1px dashed #c7d2fe; border-radius: 10px; padding: 10px 12px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 8px; font-family: Consolas, monospace; word-break: break-all; }
+  .copy { border: 0; background: var(--pri); color: #fff; border-radius: 7px; padding: 6px 12px; font-weight: 700; font-size: 13px; flex: none; }
+
+  #toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%) translateY(20px); background: #111827; color: #fff; padding: 12px 22px; border-radius: 10px; font-size: 16px; font-weight: 700; opacity: 0; pointer-events: none; transition: .25s; z-index: 100; box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.err { background: #b91c1c; }
+
+  @media (max-width: 900px) {
+    main { padding: 12px 12px 60px; }
+    .topbar { padding: 8px 12px; gap: 8px; }
+    .brand-sub { display: none; }
+    .brand-name { font-size: 14px; max-width: 30vw; }
+    .tab { padding: 8px 12px; font-size: 15px; }
+    .conn span:last-child { display: none; }
+    .entry { grid-template-columns: 1fr; }
+    .roster { position: static; }
+    .roster-list { max-height: 240px; }
+    .attempts { grid-template-columns: repeat(3, 1fr); }
+    .att-in { font-size: 30px; }
+    .calc b { font-size: 32px; }
+    .rec-name { font-size: 26px; }
+    .grid2 { grid-template-columns: 1fr; }
+    .timer-val { font-size: 42px; min-width: 200px; }
+    .timer-hint { display: none; }
+  }
+  .gate { position: fixed; inset: 0; z-index: 999; background: rgba(17,24,39,.72); display: flex; align-items: center; justify-content: center; }
+  .gate .box { background: #fff; border-radius: 18px; padding: 32px 36px; width: min(92vw, 420px); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  .gate h2 { margin: 0 0 8px; font-size: 24px; }
+  .gate p { margin: 0 0 18px; color: var(--muted); font-size: 15px; line-height: 1.6; }
+  .gate input { width: 100%; font-size: 26px; text-align: center; letter-spacing: 6px; padding: 12px; margin-bottom: 14px; }
+  .gate .msg { color: #dc2626; font-size: 14px; min-height: 20px; margin: -6px 0 8px; }
+  .gate button { width: 100%; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg width="36" height="36" viewBox="0 0 36 36"><g>
+      <rect x="1" y="1" width="10" height="10" rx="2" fill="#fff" stroke="#111827"/><rect x="13" y="1" width="10" height="10" rx="2" fill="#ef4444" stroke="#111827"/><rect x="25" y="1" width="10" height="10" rx="2" fill="#f87171" stroke="#111827"/>
+      <rect x="1" y="13" width="10" height="10" rx="2" fill="#fde047" stroke="#111827"/><rect x="13" y="13" width="10" height="10" rx="2" fill="#22c55e" stroke="#111827"/><rect x="25" y="13" width="10" height="10" rx="2" fill="#3b82f6" stroke="#111827"/>
+      <rect x="1" y="25" width="10" height="10" rx="2" fill="#fb923c" stroke="#111827"/><rect x="13" y="25" width="10" height="10" rx="2" fill="#2563eb" stroke="#111827"/><rect x="25" y="25" width="10" height="10" rx="2" fill="#fde047" stroke="#111827"/>
+    </g></svg>
+    <div><div class="brand-name" id="compName">魔方比赛成绩系统</div><div class="brand-sub">成绩登记端 · JUDGE STATION</div></div>
+  </div>
+  <nav class="tabs">
+    <button class="tab active" data-tab="entry">成绩登记</button>
+    <button class="tab" data-tab="roster">选手管理</button>
+    <button class="tab" data-tab="settings">赛事设置</button>
+  </nav>
+  <div class="conn" id="conn"><span class="dot"></span><span id="connText">连接中…</span></div>
+</header>
+
+<main>
+  <!-- ======== 成绩登记 ======== -->
+  <section id="tab-entry">
+    <div class="event-bar" id="eventBar"></div>
+    <div class="round-bar" id="roundBar"></div>
+    <div class="stat-line" id="statLine"></div>
+
+    <div class="entry">
+      <aside class="card roster">
+        <div class="roster-head"><input id="search" placeholder="🔍 搜索选手姓名 / 编号" autocomplete="off"></div>
+        <div class="roster-list" id="rosterList"></div>
+      </aside>
+
+      <section class="card recorder" id="recorder">
+        <div id="recEmpty" class="empty">请先在左侧选择一位选手<br>或到「选手管理」导入名单</div>
+        <div id="recBody" class="hide">
+          <div class="rec-head">
+            <div class="rec-name" id="recName"></div>
+            <div class="badges" id="recBadges"></div>
+          </div>
+
+          <div class="timer-box" id="timerBox">
+            <div class="timer-val num" id="timerVal">00:00.00</div>
+            <div class="timer-ctl">
+              <button class="btn sm" id="btnTimerStart">开始 (空格)</button>
+              <button class="btn sm" id="btnTimerReset">归零</button>
+              <button class="btn sm ghost" id="btnTimerHide">收起</button>
+            </div>
+            <div class="timer-hint">空格 = 开始 / 停止<br>停止后自动填入第 <b id="timerTarget">1</b> 次<br>按 ← → 切换填入位置</div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;margin-bottom:10px" id="timerShowRow">
+            <button class="btn sm" id="btnTimerShow">⏱ 使用内置计时器</button>
+          </div>
+
+          <div class="attempts" id="attempts"></div>
+
+          <div class="calc-row">
+            <div class="calc"><label>单次最佳</label><b class="num" id="cBest">--</b></div>
+            <div class="calc main"><label id="cAvgLabel">平均成绩 Ao5</label><b class="num" id="cAvg">--</b><small id="cAvgSub">去掉最好与最差，取中间 3 次平均</small></div>
+            <div class="calc"><label>当前排名</label><b class="num" id="cRank">--</b></div>
+          </div>
+
+          <div class="actions">
+            <input id="judge" placeholder="裁判姓名（可选）">
+            <button class="btn ghost" id="btnClear">清空</button>
+            <button class="btn" id="btnSave">保存</button>
+            <button class="btn primary" id="btnNext">保存并下一位 ⏎</button>
+          </div>
+          <div class="rec-hint">输入格式：<b>12.345</b>、<b>1:02.345</b> 或直接输 <b>12345</b>（=12.345）、<b>1234</b>（=12.34）。输入框内回车跳到下一次，第 5 次回车 = 保存并下一位。超过及格线自动按 DNF 处理。</div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ======== 选手管理 ======== -->
+  <section id="tab-roster" class="hide">
+    <div class="card panel">
+      <h2>选手名单</h2>
+      <textarea id="bulkNames" placeholder="每行一位选手，支持以下写法（可混合）：&#10;张三&#10;012 李四&#10;013,王五&#10;#014 赵六"></textarea>
+      <div class="row">
+        <button class="btn primary" id="btnAddNames" style="flex:none">添加选手</button>
+        <button class="btn" id="btnPasteClip">从剪贴板粘贴</button>
+        <button class="btn danger" id="btnClearComps">清空名单</button>
+        <span style="color:var(--muted);font-size:14px">重复姓名会自动跳过，编号留空则自动递增</span>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl"><thead><tr><th>编号</th><th>姓名</th><th>已登记项目</th><th></th></tr></thead><tbody id="compTable"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======== 赛事设置 ======== -->
+  <section id="tab-settings" class="hide">
+    <div class="grid2">
+      <div class="card panel">
+        <h2>基本信息</h2>
+        <div class="field"><label>比赛名称</label><input type="text" id="setName"></div>
+        <div class="field"><label>主办单位 / 落款（显示在大屏底部）</label><input type="text" id="setOrg"></div>
+        <div class="field"><label><input type="checkbox" id="setCutoff" style="width:18px;height:18px;vertical-align:middle"> 超过及格线的成绩按 DNF 判定（WCA 规则）</label></div>
+        <button class="btn primary" id="btnSaveSettings">保存设置</button>
+        <h2 style="margin-top:28px">登记入场码</h2>
+        <div style="font-size:14px;color:var(--muted);line-height:1.7">把网站发到公网时<b>务必设置</b>。设置后，登记成绩、改名单、改设置都需要输入入场码；大屏和查看排名不受影响。</div>
+        <div class="row"><span id="codeStatus" style="font-size:15px"></span><button class="btn" id="btnSetCode">设置 / 修改入场码</button></div>
+
+        <h2 style="margin-top:28px">多端连接</h2>
+        <div style="font-size:14px;color:var(--muted);line-height:1.7;margin-bottom:6px">手机、其他电脑与大屏需连接<b>同一个 Wi-Fi / 局域网</b>，然后在浏览器打开下面任一地址。登记端打开根地址，大屏在地址后加 <code>/screen</code>。</div>
+        <div id="lanList"></div>
+
+        <h2 style="margin-top:28px">数据</h2>
+        <div class="row">
+          <a class="btn" id="btnExport" href="/api/export.csv" onclick="return false" style="text-decoration:none;display:inline-block">导出成绩 CSV</a>
+          <button class="btn" id="btnDemo">载入演示数据</button>
+          <button class="btn danger" id="btnResetAll">清空全部数据</button>
+        </div>
+      </div>
+
+      <div class="card panel">
+        <h2>比赛项目</h2>
+        <div id="eventList"></div>
+        <div class="row" style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)">
+          <input type="text" id="newEvName" placeholder="项目名称，如 四阶速拧" style="flex:1;min-width:160px;padding:11px;border:2px solid var(--line);border-radius:10px;font-size:16px">
+          <input type="text" id="newEvCutoff" placeholder="及格线 如 1:00" style="width:140px;padding:11px;border:2px solid var(--line);border-radius:10px;font-size:16px">
+          <select id="newEvFmt" style="padding:11px;border:2px solid var(--line);border-radius:10px;font-size:16px;background:#fff"><option value="ao5">Ao5 · 5 次</option><option value="ao3">Ao3 · 3 次</option></select>
+          <button class="btn" id="btnAddEvent">添加项目</button>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<div id="codeGate" class="gate hide">
+  <div class="box">
+    <h2>🔑 请输入入场码</h2>
+    <p>登记成绩需要入场码（向主办方 / 系统管理员索取）。只查看排名和大屏不需要。</p>
+    <input type="text" id="codeInput" inputmode="numeric" autocomplete="off" placeholder="入场码">
+    <div class="msg" id="codeGateMsg"></div>
+    <button class="btn primary" id="codeBtn">进入登记</button>
+  </div>
+</div>
+
+<script src="/wca.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const esc = s => String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const { DNF, DNS, finalTime, calcAverage, fmt, parseTime, rank } = WCA;
+
+let S = null;
+let firstLoad = true;
+let connOk = false;
+const ui = {
+  tab: 'entry', eventId: null, roundId: null, compId: null, search: '',
+  attempts: emptyAttempts(), timerIdx: 0, judge: localStorage.getItem('judge') || '', editId: null,
+};
+
+/* 赛制：轮次可单独设置（如三阶 初赛 Ao3 / 决赛 Ao5），未设置时沿用项目默认 */
+const fmtOf = (e, r) => (r && r.format) || (e && e.format) || 'ao5';
+const nOf = (e, r) => (fmtOf(e, r) === 'ao3' ? 3 : 5);
+const fmtName = (e, r) => (fmtOf(e, r) === 'ao3' ? 'Ao3' : 'Ao5');
+const fmtRule = (e, r) => (fmtOf(e, r) === 'ao3' ? '三次全部计入取平均' : '去掉最好与最差，取中间 3 次平均');
+function evFmtText(e) {
+  const fs = e.rounds.map(r => fmtName(e, r));
+  return fs.every(x => x === fs[0]) ? fs[0] : e.rounds.map((r, i) => r.name + ' ' + fs[i]).join(' / ');
+}
+function emptyAttempts() { return Array.from({ length: (S && round()) ? nOf(ev(), round()) : 5 }, () => ({ v: null, pen: 'ok' })); }
+function ev() { return S && S.events.find(e => e.id === ui.eventId); }
+function round() { const e = ev(); return e && e.rounds.find(r => r.id === ui.roundId); }
+function resultMap() { return (S.results[ui.eventId] || {})[ui.roundId] || {}; }
+function participants() {
+  const r = round();
+  if (r && Array.isArray(r.participants)) return S.competitors.filter(c => r.participants.includes(c.id));
+  return S.competitors;
+}
+function rec(c) { return resultMap()[c.id]; }
+function statusOf(c) {
+  const r = rec(c);
+  if (!r || !r.attempts) return 'none';
+  const filled = r.attempts.filter(a => finalTime(a) !== null).length;
+  if (!filled) return 'none';
+  return filled >= nOf(ev(), round()) ? 'done' : 'part';
+}
+function calcFor(c, attempts) {
+  const e = ev(), r = round();
+  return calcAverage(attempts || (rec(c) || {}).attempts || [], nOf(e, r), e && e.cutoff, S.meta.cutoffAsDnf);
+}
+function rankedRows(replaceId, replaceAttempts) {
+  const e = ev(); if (!e) return [];
+  const map = resultMap();
+  return rank(participants().map(c => ({
+    id: c.id, attempts: (replaceId === c.id && replaceAttempts) ? replaceAttempts : ((map[c.id] && map[c.id].attempts) || []),
+    n: nOf(e, round()), cutoff: e.cutoff, cutoffAsDnf: S.meta.cutoffAsDnf,
+  })));
+}
+
+/* ---------- 加载 ---------- */
+let lastSig = '';
+async function load() {
+  try {
+    const r = await fetch('/api/state', { cache: 'no-store' });
+    S = await r.json();
+    setConn(true);
+  } catch (e) { setConn(false); return; }
+  const sig = JSON.stringify([S.meta, S.competitors, S.events, S.results]);   // 数据没变就不重绘，避免轮询时打断正在输入的成绩
+  const changed = sig !== lastSig; lastSig = sig;
+  if (!changed && !firstLoad) return;
+  if (!S.events.length) return;
+  if (!S.events.find(e => e.id === ui.eventId)) ui.eventId = S.events[0].id;
+  if (!round()) ui.roundId = ev().rounds[0].id;
+  $('#compName').textContent = S.meta.name || '魔方比赛成绩系统';
+  if (S.hasCode && !(await verifyCode())) showCodeGate();
+  else $('#codeGate').classList.add('hide');
+  if (!ui.compId && participants().length) ui.compId = participants()[0].id;
+  if (ui.compId !== ui.attemptsFor) loadAttempts();
+  renderAll();
+  firstLoad = false;
+}
+function setConn(ok) {
+  connOk = ok;
+  const el = $('#conn');
+  el.className = 'conn ' + (ok ? 'on' : 'off');
+  $('#connText').textContent = ok ? '实时同步' : '已断开，重连中…';
+}
+let lastBeat = Date.now();
+function connect() {
+  try {
+    const es = new EventSource('/api/stream');
+    ['open', 'connected', 'update', 'ping'].forEach(n => es.addEventListener(n, () => { lastBeat = Date.now(); }));
+    es.addEventListener('update', () => load());
+    es.onopen = () => setConn(true);
+    es.onerror = () => { setConn(false); lastBeat = Date.now(); };
+  } catch (e) {}
+  /* 心跳看门狗：连接"看似正常"但 6 秒内没有任何消息（如经 Cloudflare 等代理被缓冲）时，自动改为每 2 秒轮询 */
+  setInterval(() => { if (Date.now() - lastBeat > 6000) { lastBeat = Date.now() - 4000; window.__polls = (window.__polls || 0) + 1; load(); } }, 2000);
+}
+setInterval(() => { if (!connOk) load(); }, 6000);
+
+/* ---------- 渲染 ---------- */
+function renderAll() {
+  renderEventBar(); renderRoster(); renderRecorder(); renderCompTable(); renderSettings();
+}
+function renderEventBar() {
+  const bar = $('#eventBar');
+  bar.innerHTML = S.events.map(e => `
+    <button class="ev ${e.id === ui.eventId ? 'active' : ''}" data-ev="${e.id}">
+      <span class="ev-name">${esc(e.name)}</span>
+      <span class="ev-slot">${esc(e.slot || '')} · ${evFmtText(e)}${e.cutoff ? ' · 及格线 ' + fmt(e.cutoff) : ''}</span>
+    </button>`).join('');
+  bar.querySelectorAll('.ev').forEach(b => b.onclick = () => {
+    ui.eventId = b.dataset.ev; ui.roundId = ev().rounds[0].id; ui.compId = null; ui.attempts = emptyAttempts();
+    if (participants().length) ui.compId = participants()[0].id;
+    loadAttempts(); renderAll();
+  });
+  const e = ev();
+  $('#roundBar').innerHTML = e.rounds.map(r => {
+    const map = (S.results[e.id] || {})[r.id] || {};
+    const total = (Array.isArray(r.participants) ? r.participants.length : S.competitors.length);
+    const done = participantsOfRound(e, r).filter(c => map[c.id] && (map[c.id].attempts || []).filter(a => finalTime(a) !== null).length >= nOf(e, r)).length;
+    return `<button class="chip ${r.id === ui.roundId ? 'active' : ''}" data-r="${r.id}">${esc(r.name)} <small style="opacity:.7">${fmtName(e, r)}</small><small>${done}/${total}</small></button>`;
+  }).join('') + `<span style="font-size:14px;color:var(--muted)">赛制 ${fmtName(e, round())} · ${fmtRule(e, round())}${e.cutoff ? ` · 及格线 <b style="color:var(--warn)">${fmt(e.cutoff)}</b> · 超时判 DNF` : ' · 无及格线'}</span>`;
+  $('#roundBar').querySelectorAll('.chip').forEach(b => b.onclick = () => {
+    ui.roundId = b.dataset.r; ui.compId = null; ui.attempts = emptyAttempts();
+    if (participants().length) ui.compId = participants()[0].id;
+    loadAttempts(); renderAll();
+  });
+  const map = resultMap();
+  const parts = participants();
+  const done = parts.filter(c => statusOf(c) === 'done').length;
+  const part = parts.filter(c => statusOf(c) === 'part').length;
+  $('#statLine').innerHTML = `
+    <span>本项选手 <b>${parts.length}</b></span>
+    <span>已完成 <b style="color:var(--ok)">${done}</b></span>
+    <span>登记中 <b style="color:#b45309">${part}</b></span>
+    <span>未开始 <b>${parts.length - done - part}</b></span>
+    <div class="progress"><div style="width:${parts.length ? Math.round(done / parts.length * 100) : 0}%"></div></div>`;
+}
+function participantsOfRound(e, r) {
+  if (Array.isArray(r.participants)) return S.competitors.filter(c => r.participants.includes(c.id));
+  return S.competitors;
+}
+function renderRoster() {
+  const q = ui.search.trim().toLowerCase();
+  let list = participants().filter(c => !q || c.name.toLowerCase().includes(q) || String(c.no || '').includes(q));
+  $('#rosterList').innerHTML = list.length ? list.map(c => {
+    const st = statusOf(c); const r = rec(c);
+    const calc = st === 'done' ? calcFor(c) : null;
+    return `<button class="rost ${st} ${c.id === ui.compId ? 'sel' : ''}" data-c="${c.id}">
+      <span class="no">${c.no ? '#' + String(c.no).padStart(2, '0') : ''}</span>
+      <span class="nm">${esc(c.name)}</span>
+      ${calc && typeof calc.avg === 'number' ? `<span class="avg num">${fmt(calc.avg)}</span>` : ''}
+      <span class="st ${st}">${st === 'done' ? '✓' : st === 'part' ? '…' : ''}</span>
+    </button>`;
+  }).join('') : `<div class="empty">暂无选手<br>请到「选手管理」导入名单</div>`;
+  $('#rosterList').querySelectorAll('.rost').forEach(b => b.onclick = () => {
+    ui.compId = b.dataset.c; loadAttempts(); renderRoster(); renderRecorder();
+  });
+}
+function loadAttempts() {
+  ui.attemptsFor = ui.compId;
+  const c = S.competitors.find(x => x.id === ui.compId);
+  const r = c && rec(c);
+  const nn = nOf(ev(), round());
+  ui.attempts = r && r.attempts ? r.attempts.map(a => ({ v: a.v, pen: a.pen || 'ok' })) : [];
+  ui.attempts = ui.attempts.slice(0, nn);
+  while (ui.attempts.length < nn) ui.attempts.push({ v: null, pen: 'ok' });
+  ui.timerIdx = Math.max(0, ui.attempts.findIndex(a => finalTime(a) === null));
+}
+
+function renderRecorder() {
+  const c = S.competitors.find(x => x.id === ui.compId);
+  const has = !!c;
+  $('#recEmpty').classList.toggle('hide', has);
+  $('#recBody').classList.toggle('hide', !has);
+  if (!has) return;
+  const e = ev();
+  $('#recName').innerHTML = `${esc(c.name)}<span class="no">${c.no ? '#' + String(c.no).padStart(2, '0') : ''}</span>`;
+  const st = statusOf(c);
+  $('#recBadges').innerHTML = `<span class="badge dark">${fmtName(e, round())} · ${nOf(e, round())} 次</span>${e.cutoff ? `<span class="badge warn">及格线 ${fmt(e.cutoff)}</span>` : ''}${st === 'done' ? '<span class="badge" style="background:#dcfce7;color:#15803d">已登记 · 可修改</span>' : ''}`;
+  $('#cAvgLabel').textContent = `平均成绩 ${fmtName(e, round())}`;
+  renderAttempts(); renderCalc();
+}
+function attemptView(i) {
+  const a = ui.attempts[i];
+  const f = finalTime(a);
+  const e = ev();
+  const over = S.meta.cutoffAsDnf && e && e.cutoff && typeof f === 'number' && f > e.cutoff;
+  let cls = 'att'; if (a.pen === DNF || a.pen === DNS) cls += ' dnf'; else if (a.pen === '+2') cls += ' plus';
+  if (over) cls += ' over';
+  let fin = '--', fcls = 'att-final';
+  if (f === DNF || f === DNS) { fin = f; fcls += ' dnf'; }
+  else if (typeof f === 'number') { fin = fmt(f); if (a.pen === '+2') fcls += ' plus'; }
+  return `<div class="${cls}" data-i="${i}">
+    <div class="att-no">第 ${i + 1} 次</div>
+    <input class="att-in num ${a.err ? 'bad' : ''}" data-i="${i}" inputmode="decimal" autocomplete="off" placeholder="--" value="${a.text !== undefined ? esc(a.text) : (typeof a.v === 'number' ? fmt(a.v) : '')}">
+    <div class="att-final num ${fcls}">${fin}</div>
+    <div class="att-over-txt">${over ? '超及格线 → DNF' : (a.pen === '+2' ? '+2 秒' : '')}</div>
+    <div class="att-btns">
+      <button class="mini ${a.pen === '+2' ? 'on-p' : ''}" data-act="plus" data-i="${i}">+2</button>
+      <button class="mini ${a.pen === DNF || a.pen === DNS ? 'on-d' : ''}" data-act="dnf" data-i="${i}">DNF</button>
+    </div>
+  </div>`;
+}
+function renderAttempts() {
+  const box = $('#attempts');
+  const focused = document.activeElement && document.activeElement.classList.contains('att-in') ? document.activeElement.dataset.i : null;
+  const pos = focused !== null ? document.activeElement.selectionStart : null;
+  box.innerHTML = ui.attempts.map((_, i) => attemptView(i)).join('');
+  box.querySelectorAll('.att-in').forEach(inp => {
+    const i = +inp.dataset.i;
+    inp.oninput = () => { ui.attempts[i].text = inp.value; ui.attempts[i].err = false; markErr(inp, false); refreshCalcOnly(); };
+    inp.onblur = () => commitInput(i);
+    inp.onkeydown = ev2 => {
+      if (ev2.key === 'Enter') { ev2.preventDefault(); commitInput(i); if (i < 4) box.querySelectorAll('.att-in')[i + 1].focus(); else save(true); }
+      if (ev2.key === 'Escape') { ui.attempts[i] = { v: null, pen: 'ok' }; renderAttempts(); renderCalc(); }
+    };
+  });
+  box.querySelectorAll('.mini').forEach(b => b.onclick = () => {
+    const i = +b.dataset.i; const a = ui.attempts[i];
+    if (b.dataset.act === 'plus') { a.pen = a.pen === '+2' ? 'ok' : '+2'; if (a.pen === '+2' && a.v === null) { /* 允许先按 +2 再填时间 */ } }
+    else { a.pen = (a.pen === DNF || a.pen === DNS) ? 'ok' : DNF; if (a.pen === DNF) { a.v = null; delete a.text; } }
+    renderAttempts(); renderCalc();
+  });
+  if (focused !== null) { const el = box.querySelector(`.att-in[data-i="${focused}"]`); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
+}
+function markErr(inp, bad) { inp.classList.toggle('bad', bad); }
+function commitInput(i) {
+  const a = ui.attempts[i];
+  const raw = a.text !== undefined ? a.text : '';
+  const t = parseTime(raw);
+  if (raw.trim() === '') { a.v = null; if (a.pen !== DNF && a.pen !== DNS) a.pen = 'ok'; a.err = false; }
+  else if (t === DNF) { a.pen = DNF; a.v = null; a.err = false; }
+  else if (t === null) { a.err = true; }
+  else { a.v = Math.round(t * 1000) / 1000; if (a.pen === DNF || a.pen === DNS) a.pen = 'ok'; a.err = false; delete a.text; }
+  renderAttempts(); renderCalc();
+}
+function refreshCalcOnly() {
+  const preview = ui.attempts.map(a => {
+    if (a.text !== undefined && a.text.trim() !== '') { const t = parseTime(a.text); return { v: typeof t === 'number' ? t : null, pen: t === DNF ? DNF : a.pen }; }
+    return a;
+  });
+  const c = calcAverage(preview, nOf(ev(), round()), ev().cutoff, S.meta.cutoffAsDnf);
+  $('#cBest').textContent = typeof c.best === 'number' ? fmt(c.best) : '--';
+  $('#cAvg').textContent = c.avg === null ? '--' : (c.avg === DNF ? 'DNF' : fmt(c.avg));
+  $('#cAvg').classList.toggle('dnf', c.avg === DNF);
+}
+function renderCalc() {
+  const nn = nOf(ev(), round());
+  const c = calcAverage(ui.attempts, nn, ev().cutoff, S.meta.cutoffAsDnf);
+  $('#cBest').textContent = typeof c.best === 'number' ? fmt(c.best) : '--';
+  $('#cAvg').textContent = c.avg === null ? '--' : (c.avg === DNF ? 'DNF' : fmt(c.avg));
+  $('#cAvg').classList.toggle('dnf', c.avg === DNF);
+  const comp = S.competitors.find(x => x.id === ui.compId);
+  let rankTxt = '--';
+  if (comp && c.avg !== null) {
+    const rows = rankedRows(comp.id, ui.attempts);
+    const idx = rows.findIndex(r => r.id === comp.id);
+    if (idx >= 0 && c.avg !== DNF) rankTxt = '第 ' + (idx + 1) + ' 名';
+    else if (c.avg === DNF) rankTxt = 'DNF';
+  }
+  $('#cRank').textContent = rankTxt;
+  const n = (ui.attempts.filter(a => finalTime(a) !== null)).length;
+  $('#cAvgSub').textContent = n < nn ? `已填 ${n}/${nn} 次，填满后显示平均`
+    : (nn === 3 ? (c.dnfCount ? '含 DNF：Ao3 有 DNF 则平均为 DNF' : fmtRule(ev(), round()))
+                : (c.dnfCount ? `含 ${c.dnfCount} 个 DNF，去掉最好与最差` : fmtRule(ev(), round())));
+  $('#timerTarget').textContent = ui.timerIdx + 1;
+}
+
+/* ---------- 保存 ---------- */
+async function api(path, body) {
+  const headers = { 'Content-Type': 'application/json' };
+  const code = localStorage.getItem('accessCode');
+  if (code) headers['X-Access-Code'] = code;
+  const r = await fetch(path, { method: 'POST', headers, body: JSON.stringify(body || {}) });
+  if (r.status === 401) { showCodeGate(); return { ok: false, needCode: true }; }
+  return r.json();
+}
+/* ---------- 入场码 ---------- */
+function showCodeGate(msg) {
+  $('#codeGate').classList.remove('hide');
+  $('#codeGateMsg').textContent = msg || '';
+  setTimeout(() => $('#codeInput').focus(), 50);
+}
+async function verifyCode() {
+  const code = localStorage.getItem('accessCode') || '';
+  const r = await fetch('/api/verify', { headers: code ? { 'X-Access-Code': code } : {}, cache: 'no-store' });
+  return r.ok;
+}
+async function submitCode() {
+  const v = $('#codeInput').value.trim();
+  localStorage.setItem('accessCode', v);
+  if (await verifyCode()) { $('#codeInput').value = ''; $('#codeGate').classList.add('hide'); toast('入场码正确'); load(); }
+  else { localStorage.removeItem('accessCode'); showCodeGate('入场码不正确，请重新输入'); }
+}
+$('#codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') submitCode(); });
+$('#codeBtn').onclick = submitCode;
+function toast(msg, err) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : '');
+  clearTimeout(t._t); t._t = setTimeout(() => t.className = '', 2200);
+}
+async function save(goNext) {
+  const c = S.competitors.find(x => x.id === ui.compId); if (!c) return;
+  ui.attempts.forEach((a, i) => { if (a.text !== undefined && a.text.trim() !== '' && a.v === null && a.pen !== DNF) commitInput(i); });
+  const filled = ui.attempts.filter(a => finalTime(a) !== null).length;
+  if (!filled) { toast('请至少填写 1 次成绩', true); return; }
+  ui.judge = $('#judge').value.trim(); localStorage.setItem('judge', ui.judge);
+  const res = await api('/api/result', { eventId: ui.eventId, roundId: ui.roundId, competitorId: c.id, attempts: ui.attempts, judge: ui.judge });
+  if (!res.ok) { toast('保存失败：' + (res.error || ''), true); return; }
+  toast(`已保存 ${c.name} 的成绩`);
+  await load();
+  if (goNext) {
+    const parts = participants();
+    const cur = parts.findIndex(x => x.id === c.id);
+    const next = parts.slice(cur + 1).find(x => statusOf(x) !== 'done') || parts.find(x => statusOf(x) !== 'done');
+    ui.compId = next ? next.id : c.id;
+    ui.attempts = emptyAttempts();
+    loadAttempts(); if (next && statusOf(next) === 'none') ui.attempts = emptyAttempts();
+    renderAll();
+    const first = $('#attempts .att-in'); if (first) first.focus();
+  } else { loadAttempts(); renderAll(); }
+}
+
+/* ---------- 计时器 ---------- */
+const timer = { running: false, start: 0, elapsed: 0, raf: null };
+function timerRender() {
+  const ms = timer.running ? performance.now() - timer.start : timer.elapsed;
+  const cs = Math.floor(ms / 10);
+  const m = Math.floor(cs / 6000), s = Math.floor((cs % 6000) / 100), c = cs % 100;
+  $('#timerVal').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(c).padStart(2, '0')}`;
+  $('#timerVal').classList.toggle('run', timer.running);
+  if (timer.running) timer.raf = requestAnimationFrame(timerRender);
+}
+function timerToggle() {
+  if (timer.running) {
+    timer.elapsed = performance.now() - timer.start; timer.running = false; cancelAnimationFrame(timer.raf); timerRender();
+    const t = Math.round(timer.elapsed) / 1000;
+    const lastIdx = nOf(ev(), round()) - 1;
+    const i = Math.min(ui.timerIdx, lastIdx);
+    ui.attempts[i] = { v: t, pen: 'ok' }; delete ui.attempts[i].text;
+    const nxt = ui.attempts.findIndex(a => finalTime(a) === null);
+    ui.timerIdx = nxt < 0 ? lastIdx : Math.min(lastIdx, nxt);
+    renderAttempts(); renderCalc();
+    $('#btnTimerStart').textContent = '开始 (空格)';
+  } else {
+    timer.start = performance.now(); timer.running = true; timerRender();
+    $('#btnTimerStart').textContent = '停止 (空格)';
+  }
+}
+function timerReset() { timer.running = false; cancelAnimationFrame(timer.raf); timer.elapsed = 0; timerRender(); $('#btnTimerStart').textContent = '开始 (空格)'; }
+$('#btnTimerStart').onclick = timerToggle;
+$('#btnTimerReset').onclick = timerReset;
+$('#btnTimerShow').onclick = () => { $('#timerBox').classList.remove('hide'); $('#timerShowRow').classList.add('hide'); };
+$('#btnTimerHide').onclick = () => { $('#timerBox').classList.add('hide'); $('#timerShowRow').classList.remove('hide'); };
+$('#timerBox').classList.add('hide');
+document.addEventListener('keydown', e => {
+  const tag = (e.target.tagName || '').toLowerCase();
+  const typing = tag === 'input' || tag === 'textarea';
+  if (typing) return;
+  if ($('#timerBox').classList.contains('hide')) return;
+  if (e.code === 'Space') { e.preventDefault(); timerToggle(); }
+  if (e.key === 'ArrowRight') { ui.timerIdx = Math.min(nOf(ev(), round()) - 1, ui.timerIdx + 1); renderCalc(); }
+  if (e.key === 'ArrowLeft') { ui.timerIdx = Math.max(0, ui.timerIdx - 1); renderCalc(); }
+});
+
+/* ---------- 选手管理 ---------- */
+function renderCompTable() {
+  const tb = $('#compTable');
+  if (ui.editId && tb.querySelector('.e-name')) return;   // 正在编辑时不重绘，避免其他端同步时打断输入
+  if (!S.competitors.length) { tb.innerHTML = '<tr><td colspan="4" style="color:#9ca3af;text-align:center;padding:30px">还没有选手，请在上方粘贴名单</td></tr>'; return; }
+  const total = S.events.reduce((m, e) => m + e.rounds.length, 0);
+  tb.innerHTML = S.competitors.map(c => {
+    const n = S.events.reduce((m, e) => m + e.rounds.filter(r => { const x = (S.results[e.id] || {})[r.id]; return x && x[c.id] && (x[c.id].attempts || []).filter(a => finalTime(a) !== null).length >= nOf(e, r); }).length, 0);
+    if (c.id === ui.editId) {
+      return `<tr style="background:#eff6ff">
+        <td><input class="e-no" value="${c.no || ''}" inputmode="numeric" maxlength="4" placeholder="编号" style="width:72px;padding:8px 10px;border:2px solid var(--pri);border-radius:8px;font-size:16px"></td>
+        <td><input class="e-name" value="${esc(c.name)}" maxlength="20" placeholder="姓名" style="width:100%;max-width:280px;padding:8px 10px;border:2px solid var(--pri);border-radius:8px;font-size:17px;font-weight:700"></td>
+        <td>${n} / ${total}</td>
+        <td style="white-space:nowrap"><button class="btn sm primary" data-save="${c.id}">保存</button> <button class="btn sm" data-cancel="1">取消</button></td>
+      </tr>`;
+    }
+    return `<tr><td class="num">${c.no ? '#' + String(c.no).padStart(2, '0') : ''}</td><td style="font-weight:700;font-size:18px">${esc(c.name)}</td><td>${n} / ${total}</td>
+      <td style="white-space:nowrap"><button class="btn sm" data-edit="${c.id}">编辑</button> <button class="del" data-id="${c.id}">删除</button></td></tr>`;
+  }).join('');
+  tb.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { ui.editId = b.dataset.edit; renderCompTable(); const el = tb.querySelector('.e-name'); if (el) { el.focus(); el.select(); } });
+  tb.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => { ui.editId = null; renderCompTable(); });
+  const saveEdit = async () => {
+    const id = ui.editId; if (!id) return;
+    const noEl = tb.querySelector('.e-no'), nameEl = tb.querySelector('.e-name');
+    const r = await api('/api/competitors/update', { id, no: noEl ? noEl.value.trim() : '', name: nameEl ? nameEl.value.trim() : '' });
+    if (!r.ok) { toast(r.error || '保存失败', true); return; }
+    ui.editId = null; toast('选手信息已更新'); load();
+  };
+  tb.querySelectorAll('[data-save]').forEach(b => b.onclick = saveEdit);
+  tb.querySelectorAll('.e-no, .e-name').forEach(el => el.onkeydown = e => {
+    if (e.key === 'Enter') { e.preventDefault(); saveEdit(); }
+    if (e.key === 'Escape') { ui.editId = null; renderCompTable(); }
+  });
+  tb.querySelectorAll('.del').forEach(b => b.onclick = async () => {
+    const c = S.competitors.find(x => x.id === b.dataset.id);
+    if (!confirm(`删除选手「${c.name}」及其全部成绩？`)) return;
+    await api('/api/competitors/delete', { id: c.id }); toast('已删除'); load();
+  });
+}
+$('#btnAddNames').onclick = async () => {
+  const txt = $('#bulkNames').value;
+  if (!txt.trim()) { toast('请先粘贴名单', true); return; }
+  const r = await api('/api/competitors/add', { names: txt });
+  if (r.ok) { toast(`已添加 ${r.added} 位选手`); $('#bulkNames').value = ''; load(); } else toast('添加失败', true);
+};
+$('#btnPasteClip').onclick = async () => {
+  try { const t = await navigator.clipboard.readText(); $('#bulkNames').value = t; toast('已粘贴，请点击「添加选手」'); }
+  catch (e) { toast('无法读取剪贴板，请手动粘贴', true); }
+};
+$('#btnClearComps').onclick = async () => { if (confirm('确定清空全部选手与成绩？此操作不可恢复')) { await api('/api/competitors/clear'); toast('已清空'); load(); } };
+
+/* ---------- 设置 ---------- */
+function renderSettings() {
+  if ($('#setName') !== document.activeElement) $('#setName').value = S.meta.name || '';
+  if ($('#setOrg') !== document.activeElement) $('#setOrg').value = S.meta.organizer || '';
+  $('#setCutoff').checked = !!S.meta.cutoffAsDnf;
+  $('#eventList').innerHTML = S.events.map(e => `<div class="evitem">
+    <div style="flex:1;min-width:150px"><div class="nm">${esc(e.name)}</div><div class="sub">${esc(e.slot || '')} · ${e.rounds.map(r => esc(r.name) + ' ' + fmtName(e, r)).join(' / ')}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${e.rounds.map(r => `<label style="display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--muted)">${esc(r.name)}<select data-fmt="${e.id}|${r.id}" style="padding:3px 6px;border:1.5px solid var(--line);border-radius:6px;font-size:13px"><option value="ao3" ${fmtOf(e, r) === 'ao3' ? 'selected' : ''}>Ao3 · 3 次</option><option value="ao5" ${fmtOf(e, r) === 'ao5' ? 'selected' : ''}>Ao5 · 5 次</option></select></label>`).join('')}</div></div>
+    <input data-cut="${e.id}" value="${e.cutoff ? fmt(e.cutoff) : ''}" placeholder="及格线">
+    <button class="btn sm" data-adv="${e.id}" ${e.rounds.length > 1 ? '' : 'disabled style="opacity:.4"'}>晋级</button>
+    <button class="btn sm danger" data-del="${e.id}">删除</button>
+  </div>`).join('');
+  $('#eventList').querySelectorAll('[data-cut]').forEach(inp => inp.onchange = async () => {
+    const v = inp.value.trim(); const t = parseTime(v);
+    if (v && t === null) { toast('时间格式有误', true); inp.value = ''; return; }
+    await api('/api/events/update', { id: inp.dataset.cut, cutoff: v === '' ? null : t }); toast('已更新及格线'); load();
+  });
+  $('#eventList').querySelectorAll('[data-fmt]').forEach(sel => sel.onchange = async () => {
+    const [eventId, roundId] = sel.dataset.fmt.split('|'); const e = S.events.find(x => x.id === eventId);
+    await api('/api/rounds/update', { eventId, roundId, format: sel.value });
+    if (e && e.rounds.length === 1) await api('/api/events/update', { id: eventId, format: sel.value });   // 单轮项目同步项目默认赛制
+    toast(`已改为 ${sel.value === 'ao3' ? 'Ao3（3 次）' : 'Ao5（5 次）'}`); ui.attempts = emptyAttempts(); loadAttempts(); load();
+  });
+  $('#eventList').querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    const e = S.events.find(x => x.id === b.dataset.del);
+    if (!confirm(`删除项目「${e.name}」及其全部成绩？`)) return;
+    await api('/api/events/delete', { id: e.id }); toast('已删除'); load();
+  });
+  $('#eventList').querySelectorAll('[data-adv]').forEach(b => b.onclick = () => openAdvance(b.dataset.adv));
+  const lan = (S.lanUrls || []).map(u => typeof u === 'string' ? { url: u, kind: 'lan', iface: '' } : u);
+  const tag = k => ({ lan: ' <small style="color:#16a34a">★ 同一 Wi-Fi 用这个</small>', tailscale: ' <small style="color:#9ca3af">（仅 Tailscale 组网设备可用）</small>', public: ' <small style="color:#2563eb">🌐 公网地址，任何人任何网络都能打开（发给主办方 / 现场手机）</small>' }[k] || '');
+  $('#lanList').innerHTML = lan.length ? lan.map(u => `<div class="link" style="flex-wrap:wrap"><span>${esc(u.url)}${tag(u.kind)}</span><button class="copy" data-u="${esc(u.url)}">复制登记</button><button class="copy" data-u="${esc(u.url)}/screen">复制大屏</button><button class="copy" data-u="${esc(u.url)}/m">手机版大屏</button></div>`).join('') + `<div style="color:#9ca3af;font-size:13px;line-height:1.6">大屏地址 = 上面任一地址后面加 <code>/screen</code>。公网地址由「发布公网.bat」生成，关闭该窗口即失效；重开会换新地址。手机打不开局域网地址时：确认连的是同一个 Wi-Fi，且路由器未开「AP 隔离 / 访客网络」。</div>` : '<div style="color:#9ca3af;font-size:14px">未检测到局域网地址</div>';
+  $('#codeStatus').textContent = S.hasCode ? '当前状态：已设置入场码 ✔' : '当前状态：未设置（仅限局域网 / 可信网络使用）';
+  $('#lanList').querySelectorAll('.copy').forEach(b => b.onclick = () => { navigator.clipboard.writeText(b.dataset.u); toast('已复制'); });
+}
+function openAdvance(eventId) {
+  const e = S.events.find(x => x.id === eventId); if (!e || e.rounds.length < 2) return;
+  const from = e.rounds[0], to = e.rounds[e.rounds.length - 1];
+  const n = prompt(`将「${from.name}」的前多少名晋级到「${to.name}」？`, '16');
+  if (n === null) return;
+  api('/api/rounds/advance', { eventId, fromRound: from.id, toRound: to.id, count: parseInt(n, 10) || 16 }).then(r => { toast(r.ok ? `已晋级 ${r.count} 人` : '操作失败', !r.ok); load(); });
+}
+$('#btnSaveSettings').onclick = async () => {
+  await api('/api/settings', { name: $('#setName').value.trim(), organizer: $('#setOrg').value.trim(), cutoffAsDnf: $('#setCutoff').checked });
+  toast('设置已保存'); load();
+};
+$('#btnSetCode').onclick = async () => {
+  const v = prompt(S.hasCode ? '输入新的入场码（4–12 位数字或字母）；留空并确定 = 取消入场码，任何人都能登记' : '设置一个入场码（建议 4–6 位数字），登记员需要输入它才能登记成绩', S.hasCode ? '' : String(1000 + Math.floor(Math.random() * 9000)));
+  if (v === null) return;
+  const r = await api('/api/settings', { accessCode: v.trim() });
+  if (r.ok) { toast(v.trim() ? `入场码已设置为 ${v.trim()}` : '已取消入场码'); localStorage.setItem('accessCode', v.trim()); load(); }
+  else if (r.error) toast(r.error, true);
+};
+$('#btnExport').onclick = async e => {
+  e.preventDefault();
+  const code = localStorage.getItem('accessCode');
+  const r = await fetch('/api/export.csv', { headers: code ? { 'X-Access-Code': code } : {} });
+  if (!r.ok) { toast('导出失败：需要正确的入场码', true); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await r.blob()); a.download = 'cube-results.csv'; a.click();
+};
+$('#btnAddEvent').onclick = async () => {
+  const name = $('#newEvName').value.trim(); if (!name) { toast('请输入项目名称', true); return; }
+  const cut = $('#newEvCutoff').value.trim();
+  if (cut && parseTime(cut) === null) { toast('及格线格式有误，如 1:00 或 40', true); return; }
+  const r = await api('/api/events/add', { name, cutoff: cut || null, roundName: '决赛', format: $('#newEvFmt').value });
+  if (r.ok) { $('#newEvName').value = ''; $('#newEvCutoff').value = ''; toast('已添加项目'); load(); }
+};
+$('#btnDemo').onclick = async () => {
+  if (!confirm('载入演示数据会覆盖当前名单与成绩，仅用于测试。继续？')) return;
+  await api('/api/demo'); toast('演示数据已载入'); ui.compId = null; ui.attempts = emptyAttempts(); load();
+};
+$('#btnResetAll').onclick = async () => {
+  if (!confirm('确定清空全部数据（选手、项目、成绩）并恢复默认项目？')) return;
+  await api('/api/reset-all'); toast('已恢复初始状态'); ui.compId = null; ui.eventId = null; load();
+};
+
+/* ---------- 事件绑定 ---------- */
+$$('.tab').forEach(t => t.onclick = () => {
+  ui.tab = t.dataset.tab;
+  $$('.tab').forEach(x => x.classList.toggle('active', x === t));
+  $('#tab-entry').classList.toggle('hide', ui.tab !== 'entry');
+  $('#tab-roster').classList.toggle('hide', ui.tab !== 'roster');
+  $('#tab-settings').classList.toggle('hide', ui.tab !== 'settings');
+  if (ui.tab !== 'entry') load();
+});
+$('#search').oninput = e => { ui.search = e.target.value; renderRoster(); };
+$('#btnSave').onclick = () => save(false);
+$('#btnNext').onclick = () => save(true);
+$('#btnClear').onclick = () => { ui.attempts = emptyAttempts(); renderAttempts(); renderCalc(); };
+$('#judge').value = ui.judge;
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+load(); if (!new URLSearchParams(location.search).get('nosse')) connect();
+</script>
+</body>
+</html>

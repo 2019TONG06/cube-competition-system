@@ -1,0 +1,23 @@
+{
+  "name": "cube-competition-system",
+  "version": "1.0.0",
+  "description": "零依赖的魔方比赛成绩登记与实时大屏系统（仿 WCA 规则，局域网多端同步，可一键发布公网）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "tunnel": "node tunnel.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "rubik",
+    "cube",
+    "competition",
+    "wca",
+    "scoreboard",
+    "scramble"
+  ],
+  "license": "MIT",
+  "private": true
+}

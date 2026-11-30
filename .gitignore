@@ -1,0 +1,11 @@
+# 运行时数据（选手名单、成绩、入场码）—— 绝不要提交
+data/
+
+# 可选的本地运行环境与隧道程序（体积大，请自行下载）
+node/
+cloudflared/
+
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
